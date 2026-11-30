@@ -3,10 +3,35 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { X, ExternalLink, MessageSquare } from 'lucide-react'
 import { addLead } from '../data/carStorage'
 import { addLeadToSupabase } from '../lib/supabase'
+import {
+  DEFAULT_CONTACT_SETTINGS,
+  getCachedContactSettings,
+  normalizeWhatsAppDigits,
+} from '../lib/contactSettings'
 
-export default function WhatsAppModal({ car, isOpen, onClose }) {
-  const message = `Hi Harsha cars, I'm interested in the ${car?.title} ${car?.variant} (${car?.priceFormatted}) listed on your app. Is it available for inspection?`
-  const whatsappUrl = `https://api.whatsapp.com/send?phone=919488212044&text=${encodeURIComponent(message)}`
+export default function WhatsAppModal({
+  car,
+  isOpen,
+  onClose,
+  whatsappPhone,
+  showroomName,
+  showroomLocation,
+}) {
+  const cachedContact = getCachedContactSettings()
+  const effectivePhone =
+    whatsappPhone || cachedContact.whatsappPhone || DEFAULT_CONTACT_SETTINGS.whatsappPhone
+  const effectiveDigits =
+    normalizeWhatsAppDigits(effectivePhone) ||
+    normalizeWhatsAppDigits(DEFAULT_CONTACT_SETTINGS.whatsappPhone)
+  const hubName = showroomName || cachedContact.showroomName || DEFAULT_CONTACT_SETTINGS.showroomName
+  const hubLocation =
+    showroomLocation || cachedContact.showroomLocation || DEFAULT_CONTACT_SETTINGS.showroomLocation
+
+  const carLabel = car?.title
+    ? `${car.title}${car?.variant ? ` ${car.variant}` : ''}${car?.priceFormatted ? ` (${car.priceFormatted})` : ''}`
+    : 'your pre-owned cars'
+  const message = `Hi ${hubName}, I'm interested in the ${carLabel} listed on your app. Is it available for inspection?`
+  const whatsappUrl = `https://api.whatsapp.com/send?phone=${effectiveDigits}&text=${encodeURIComponent(message)}`
 
   const handleOpenWhatsApp = () => {
     try {
@@ -14,7 +39,7 @@ export default function WhatsAppModal({ car, isOpen, onClose }) {
         type: 'WhatsApp Chat',
         carTitle: car?.title || 'Used Car Inquiry',
         customerName: 'WhatsApp Visitor',
-        phone: '+91 94882 12044',
+        phone: effectivePhone,
       })
       addLeadToSupabase(savedLead).catch((err) => {
         console.warn('Supabase lead sync notice:', err.message)
@@ -56,9 +81,9 @@ export default function WhatsAppModal({ car, isOpen, onClose }) {
               <MessageSquare className="w-6 h-6" />
             </div>
 
-            <h3 className="text-lg font-bold text-slate-900 mb-1">Chat with Harsha cars Hub</h3>
+            <h3 className="text-lg font-bold text-slate-900 mb-1">Chat with {hubName}</h3>
             <p className="text-xs text-slate-500 mb-4">
-              Connect directly with our Tiruppur automotive advisor on WhatsApp.
+              Connect directly with our {hubLocation} automotive advisor on WhatsApp.
             </p>
 
             <div className="bg-slate-50 border border-slate-200 rounded-xl p-3 mb-5 text-xs text-slate-700 leading-relaxed font-mono">

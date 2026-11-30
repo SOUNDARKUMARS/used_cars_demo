@@ -452,6 +452,12 @@ export const DEFAULT_HERO_CONTENT = {
   stat2Label: 'Verified & Inspected',
   stat3Value: '1-Year',
   stat3Label: 'Engine Warranty',
+  privacyPolicy:
+    'At Harsha cars, we respect your privacy and are committed to protecting your personal information. We collect contact details (such as your name, phone number, email address, and location) only when you voluntarily submit a test drive request, car valuation inquiry, financing application, or contact form. We use this information solely to respond to your inquiry, arrange showroom visits, and provide vehicle-related services. We never sell or rent your personal data to third parties. For privacy requests or data deletion, contact us at +91 94882 12044.',
+  termsOfService:
+    'By accessing and using the Harsha cars website, you agree to provide accurate contact details when booking test drives, requesting vehicle valuations, or submitting inquiries. All vehicle listings, prices, specifications, and availability are subject to prior sale and final verification at our showroom. Token advances, financing approvals, and RC transfer timelines are governed by the signed sale agreement at the time of purchase.',
+  certificationStandards:
+    'Every vehicle at Harsha cars undergoes a comprehensive multi-point inspection covering engine performance, transmission, suspension, electrical systems, chassis integrity, and service history verification. We verify RC authenticity, insurance status, and zero-tampering odometer records before any car is listed for sale.',
 }
 
 export function mapHeroContentFromDb(row) {
@@ -468,6 +474,9 @@ export function mapHeroContentFromDb(row) {
     stat2Label: row.stat_2_label ?? DEFAULT_HERO_CONTENT.stat2Label,
     stat3Value: row.stat_3_value ?? DEFAULT_HERO_CONTENT.stat3Value,
     stat3Label: row.stat_3_label ?? DEFAULT_HERO_CONTENT.stat3Label,
+    privacyPolicy: row.privacy_policy ?? DEFAULT_HERO_CONTENT.privacyPolicy,
+    termsOfService: row.terms_of_service ?? DEFAULT_HERO_CONTENT.termsOfService,
+    certificationStandards: row.certification_standards ?? DEFAULT_HERO_CONTENT.certificationStandards,
   }
 }
 
@@ -485,6 +494,9 @@ export function mapHeroContentToDb(content) {
     stat_2_label: content.stat2Label ?? '',
     stat_3_value: content.stat3Value ?? '',
     stat_3_label: content.stat3Label ?? '',
+    privacy_policy: content.privacyPolicy ?? DEFAULT_HERO_CONTENT.privacyPolicy,
+    terms_of_service: content.termsOfService ?? DEFAULT_HERO_CONTENT.termsOfService,
+    certification_standards: content.certificationStandards ?? DEFAULT_HERO_CONTENT.certificationStandards,
     updated_at: new Date().toISOString(),
   }
 }
@@ -552,6 +564,247 @@ export async function saveHeroContentToSupabase(content) {
   const mapped = mapHeroContentFromDb(data)
   saveCachedHeroContent(mapped)
   return mapped
+}
+
+// --------------------------------------------------------------------------
+// SHOP LOCATIONS (Showroom Hubs)
+// --------------------------------------------------------------------------
+
+export const DEFAULT_SHOP_LOCATIONS = [
+  {
+    id: 'default-tiruppur',
+    name: 'Harsha cars Tiruppur Mega Showroom',
+    city: 'Tiruppur',
+    address: 'Harsha cars, Tiruppur, Tamil Nadu',
+    phone: '+91 94882 12044',
+    hours: 'Open today till 8:30 PM',
+    mapUrl: 'https://maps.app.goo.gl/KjjpTZFRVtCjvq9D6',
+    isPrimary: true,
+    sortOrder: 1,
+    isActive: true,
+  },
+  {
+    id: 'default-branch-2',
+    name: 'Harsha cars Branch Hub',
+    city: 'Tamil Nadu',
+    address: 'Visit our showroom via Google Maps',
+    phone: '+91 94882 12044',
+    hours: 'Open today till 8:30 PM',
+    mapUrl: 'https://maps.app.goo.gl/N1oKy4xpe2u2SUHu5',
+    isPrimary: false,
+    sortOrder: 2,
+    isActive: true,
+  },
+]
+
+export const SHOP_LOCATIONS_STORAGE_KEY = 'nova_shop_locations_cache'
+
+export function mapShopLocationFromDb(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    name: row.name || '',
+    city: row.city || '',
+    address: row.address || '',
+    phone: row.phone || '',
+    hours: row.hours || 'Open daily · 9:30 AM – 8:30 PM',
+    mapUrl: row.map_url || '',
+    isPrimary: Boolean(row.is_primary),
+    sortOrder: Number(row.sort_order ?? 0),
+    isActive: row.is_active !== false,
+  }
+}
+
+export function mapShopLocationToDb(loc) {
+  const payload = {
+    name: (loc.name || '').trim(),
+    city: (loc.city || '').trim(),
+    address: (loc.address || '').trim(),
+    phone: (loc.phone || '').trim(),
+    hours: (loc.hours || '').trim() || 'Open daily · 9:30 AM – 8:30 PM',
+    map_url: (loc.mapUrl || '').trim(),
+    is_primary: Boolean(loc.isPrimary),
+    sort_order: Number(loc.sortOrder ?? 0) || 0,
+    is_active: loc.isActive !== false,
+    updated_at: new Date().toISOString(),
+  }
+  if (loc.id && !String(loc.id).startsWith('default-') && !String(loc.id).startsWith('tmp-')) {
+    payload.id = loc.id
+  }
+  return payload
+}
+
+export function getCachedShopLocations() {
+  try {
+    const raw = localStorage.getItem(SHOP_LOCATIONS_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed?.data) ? parsed.data : null
+  } catch (_) {
+    return null
+  }
+}
+
+export function saveCachedShopLocations(locations) {
+  try {
+    if (!Array.isArray(locations)) return
+    localStorage.setItem(
+      SHOP_LOCATIONS_STORAGE_KEY,
+      JSON.stringify({ data: locations, cachedAt: Date.now() })
+    )
+    window.dispatchEvent(new CustomEvent('nova_shop_locations_updated', { detail: locations }))
+  } catch (err) {
+    console.error('Failed saving shop locations cache', err)
+  }
+}
+
+export async function fetchShopLocationsFromSupabase() {
+  const { data, error } = await supabase
+    .from('shop_locations')
+    .select('*')
+    .order('is_primary', { ascending: false })
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true })
+  if (error) throw error
+  const mapped = (data || []).map(mapShopLocationFromDb).filter(Boolean)
+  saveCachedShopLocations(mapped)
+  return mapped
+}
+
+export async function upsertShopLocationToSupabase(loc) {
+  const payload = mapShopLocationToDb(loc)
+  if (payload.is_primary) {
+    // Clear existing primary flag on other rows when setting a new primary location
+    let query = supabase.from('shop_locations').update({ is_primary: false }).eq('is_primary', true)
+    if (payload.id) query = query.neq('id', payload.id)
+    await query
+  }
+  const { data, error } = payload.id
+    ? await supabase.from('shop_locations').upsert([payload], { onConflict: 'id' }).select().single()
+    : await supabase.from('shop_locations').insert([payload]).select().single()
+  if (error) throw error
+  return mapShopLocationFromDb(data)
+}
+
+export async function deleteShopLocationFromSupabase(id) {
+  const { error } = await supabase.from('shop_locations').delete().eq('id', id)
+  if (error) throw error
+}
+
+// --------------------------------------------------------------------------
+// SITE FAQS
+// --------------------------------------------------------------------------
+
+export const DEFAULT_SITE_FAQS = [
+  {
+    id: 'default-faq-1',
+    question: 'Are all cars at Harsha cars inspected and certified?',
+    answer:
+      'Yes. Every vehicle goes through a thorough multi-point inspection covering engine, gearbox, suspension, electricals, and body condition, along with RC and service history verification.',
+    sortOrder: 1,
+    isActive: true,
+  },
+  {
+    id: 'default-faq-2',
+    question: 'Can I book a test drive before deciding?',
+    answer:
+      'Absolutely. You can book a showroom visit or request a test drive directly from any car listing page, or call our team on +91 94882 12044.',
+    sortOrder: 2,
+    isActive: true,
+  },
+  {
+    id: 'default-faq-3',
+    question: 'Do you offer used car financing and EMI options?',
+    answer:
+      'Yes, we partner with leading banks and NBFCs to offer flexible EMI plans with quick approval and minimal documentation.',
+    sortOrder: 3,
+    isActive: true,
+  },
+  {
+    id: 'default-faq-4',
+    question: 'How does RC transfer and paperwork work?',
+    answer:
+      'Our team handles the complete RC transfer, insurance endorsement, and RTO documentation end-to-end so your ownership transfer is completely hassle-free.',
+    sortOrder: 4,
+    isActive: true,
+  },
+]
+
+export const SITE_FAQS_STORAGE_KEY = 'nova_site_faqs_cache'
+
+export function mapSiteFaqFromDb(row) {
+  if (!row) return null
+  return {
+    id: row.id,
+    question: row.question || '',
+    answer: row.answer || '',
+    sortOrder: Number(row.sort_order ?? 0),
+    isActive: row.is_active !== false,
+  }
+}
+
+export function mapSiteFaqToDb(faq) {
+  const payload = {
+    question: (faq.question || '').trim(),
+    answer: (faq.answer || '').trim(),
+    sort_order: Number(faq.sortOrder ?? 0) || 0,
+    is_active: faq.isActive !== false,
+    updated_at: new Date().toISOString(),
+  }
+  if (faq.id && !String(faq.id).startsWith('default-') && !String(faq.id).startsWith('tmp-')) {
+    payload.id = faq.id
+  }
+  return payload
+}
+
+export function getCachedSiteFaqs() {
+  try {
+    const raw = localStorage.getItem(SITE_FAQS_STORAGE_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed?.data) ? parsed.data : null
+  } catch (_) {
+    return null
+  }
+}
+
+export function saveCachedSiteFaqs(faqs) {
+  try {
+    if (!Array.isArray(faqs)) return
+    localStorage.setItem(
+      SITE_FAQS_STORAGE_KEY,
+      JSON.stringify({ data: faqs, cachedAt: Date.now() })
+    )
+    window.dispatchEvent(new CustomEvent('nova_site_faqs_updated', { detail: faqs }))
+  } catch (err) {
+    console.error('Failed saving site FAQs cache', err)
+  }
+}
+
+export async function fetchSiteFaqsFromSupabase() {
+  const { data, error } = await supabase
+    .from('site_faqs')
+    .select('*')
+    .order('sort_order', { ascending: true })
+    .order('created_at', { ascending: true })
+  if (error) throw error
+  const mapped = (data || []).map(mapSiteFaqFromDb).filter(Boolean)
+  saveCachedSiteFaqs(mapped)
+  return mapped
+}
+
+export async function upsertSiteFaqToSupabase(faq) {
+  const payload = mapSiteFaqToDb(faq)
+  const { data, error } = payload.id
+    ? await supabase.from('site_faqs').upsert([payload], { onConflict: 'id' }).select().single()
+    : await supabase.from('site_faqs').insert([payload]).select().single()
+  if (error) throw error
+  return mapSiteFaqFromDb(data)
+}
+
+export async function deleteSiteFaqFromSupabase(id) {
+  const { error } = await supabase.from('site_faqs').delete().eq('id', id)
+  if (error) throw error
 }
 
 export async function fetchCarByIdFromSupabase(id) {

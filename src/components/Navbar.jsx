@@ -19,7 +19,6 @@ import {
   Bell,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { isUserAdmin } from '../context/authUtils'
 import UserAvatar from './UserAvatar'
 import BrandLogo from './BrandLogo'
 import { BRAND_MAPS_URL } from '../config/brand'
@@ -34,6 +33,7 @@ export default function Navbar({
   onOpenTestDrive,
   onOpenCarAlert,
   onOpenAgentChat,
+  isAdmin = false,
 }) {
   const { user, requireAuth, logout } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
@@ -82,7 +82,7 @@ export default function Navbar({
               aria-label="Harsha cars home"
             >
               <BrandLogo
-                imgClassName="h-9 sm:h-10 lg:h-11 w-auto max-w-[190px] sm:max-w-[210px] lg:max-w-[230px] object-contain object-left"
+                imgClassName="h-12 sm:h-14 lg:h-[3.75rem] w-auto max-w-[240px] sm:max-w-[280px] lg:max-w-[320px] object-contain object-left"
                 className="group-hover:opacity-90 transition-opacity"
               />
             </button>
@@ -257,7 +257,7 @@ export default function Navbar({
                             <Bell className="w-3.5 h-3.5 text-slate-700" />
                             <span>Set Car Alert / Reminder</span>
                           </button>
-                          {isUserAdmin(user) && (
+                          {isAdmin && (
                             <button
                               onClick={() => {
                                 onNavigate('admin')
@@ -320,8 +320,8 @@ export default function Navbar({
               )}
             </div>
 
-            {/* Admin Portal Button - Visible ONLY for designated administrator soundartdc@gmail.com */}
-            {isUserAdmin(user) && (
+            {/* Admin Portal Button - Visible ONLY when verified admin session is active */}
+            {isAdmin && (
               <button
                 onClick={() => onNavigate('admin')}
                 className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-xs transition active:scale-95 shadow-2xs whitespace-nowrap"
@@ -523,7 +523,7 @@ export default function Navbar({
                     <Bell className="w-4 h-4 text-slate-700" />
                     <span>Set Vehicle Alert Reminder</span>
                   </button>
-                  {isUserAdmin(user) && (
+                  {isAdmin && (
                     <button
                       onClick={() => {
                         onNavigate('admin')

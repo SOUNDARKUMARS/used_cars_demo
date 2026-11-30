@@ -9,6 +9,7 @@ import CarsCatalogueScreen from './components/CarsCatalogueScreen'
 import FinanceScreen from './components/FinanceScreen'
 import SellScreen from './components/SellScreen'
 import ProfileScreen from './components/ProfileScreen'
+import LegalDocumentScreen from './components/LegalDocumentScreen'
 import AdminLoginScreen from './components/AdminLoginScreen'
 import AdminDashboard from './components/AdminDashboard'
 import BookTestDriveModal from './components/BookTestDriveModal'
@@ -22,7 +23,11 @@ import PhoneNumberPrompt from './components/PhoneNumberPrompt'
 import SetCarAlertModal from './components/SetCarAlertModal'
 import HarshaAgentChat from './components/HarshaAgentChat'
 import { useAuth } from './context/AuthContext'
-import { isUserAdmin } from './context/authUtils'
+import {
+  clearAdminSession,
+  getStoredAdminToken,
+  verifyAdminSession,
+} from './lib/adminAuth'
 import { getStoredCars, saveStoredCars } from './data/carStorage'
 import {
   fetchCarsFromSupabase,
@@ -33,6 +38,12 @@ import {
   trackWishlist,
   trackFilter,
 } from './lib/supabase'
+import {
+  CONTACT_SETTINGS_UPDATED_EVENT,
+  DEFAULT_CONTACT_SETTINGS,
+  fetchContactSettingsFromSupabase,
+  getCachedContactSettings,
+} from './lib/contactSettings'
 
 const DEFAULT_STORE_FILTERS = {
   minBudget: 200000,
@@ -68,6 +79,43 @@ export default function App() {
   const { user, requireAuth } = useAuth()
   const [remoteCameraSessionId, setRemoteCameraSessionId] = useState(getRemoteCameraSessionId)
   const [cars, setCars] = useState(getStoredCars)
+  const [contactSettings, setContactSettings] = useState(() => getCachedContactSettings())
+
+  // Sync admin-configured calling & WhatsApp contact settings from cache and Supabase
+  useEffect(() => {
+    let isMounted = true
+
+    const handleContactUpdated = (e) => {
+      if (e?.detail) {
+        setContactSettings(e.detail)
+      } else {
+        setContactSettings(getCachedContactSettings())
+      }
+    }
+
+    const handleStorage = () => {
+      setContactSettings(getCachedContactSettings())
+    }
+
+    window.addEventListener(CONTACT_SETTINGS_UPDATED_EVENT, handleContactUpdated)
+    window.addEventListener('storage', handleStorage)
+
+    fetchContactSettingsFromSupabase()
+      .then((cloudSettings) => {
+        if (isMounted && cloudSettings) {
+          setContactSettings(cloudSettings)
+        }
+      })
+      .catch((err) => {
+        console.warn('Contact settings sync notice:', err?.message || err)
+      })
+
+    return () => {
+      isMounted = false
+      window.removeEventListener(CONTACT_SETTINGS_UPDATED_EVENT, handleContactUpdated)
+      window.removeEventListener('storage', handleStorage)
+    }
+  }, [])
 
   // Listen for navigation changes to or from the remote camera route
   useEffect(() => {
@@ -114,37 +162,49 @@ export default function App() {
   }, [])
 
   // Navigation: 'home' | 'detail' | 'cars' | 'finance' | 'sell' | 'profile' | 'login' | 'admin'
-  const [isAdminLoggedIn, setIsAdminLoggedIn] = useState(() => {
-    const params = new URLSearchParams(window.location.search)
-    if (params.get('admin') === '1' || params.get('auth') === 'admin') {
-      localStorage.setItem('nova_admin_auth', 'true')
-      return true
-    }
-    return localStorage.getItem('nova_admin_auth') === 'true'
-  })
+  const [isAdminVerified, setIsAdminVerified] = useState(false)
+  const [isCheckingAdminSession, setIsCheckingAdminSession] = useState(() =>
+    Boolean(getStoredAdminToken())
+  )
 
-  // Auto-authenticate admin if signed in with designated admin email
+  // Always verify any stored admin session token server-side on mount
   useEffect(() => {
-    if (isUserAdmin(user)) {
-      localStorage.setItem('nova_admin_auth', 'true')
-      setIsAdminLoggedIn(true)
+    let active = true
+    try {
+      localStorage.removeItem('nova_admin_auth')
+    } catch {
+      // ignore
     }
-  }, [user])
+    async function checkAdmin() {
+      const token = getStoredAdminToken()
+      if (!token) {
+        if (active) {
+          setIsAdminVerified(false)
+          setIsCheckingAdminSession(false)
+        }
+        return
+      }
+      const res = await verifyAdminSession()
+      if (active) {
+        setIsAdminVerified(Boolean(res?.authenticated))
+        setIsCheckingAdminSession(false)
+      }
+    }
+    checkAdmin()
+    return () => {
+      active = false
+    }
+  }, [])
 
   const getInitialScreen = () => {
-    const params = new URLSearchParams(window.location.search)
-    const q = params.get('screen')
-    if (q) return q
     const hash = window.location.hash.replace('#', '')
     if (hash === 'admin' || hash === 'admin-add-car' || hash === 'admin/add-car' || hash === 'add-car') {
-      const isAuth = localStorage.getItem('nova_admin_auth') === 'true' || isUserAdmin(user)
-      return isAuth ? 'admin' : 'login'
+      return 'admin'
     }
     if (hash === 'login') {
-      const isAuth = localStorage.getItem('nova_admin_auth') === 'true' || isUserAdmin(user)
-      return isAuth ? 'admin' : 'login'
+      return 'login'
     }
-    if (['home', 'detail', 'cars', 'finance', 'sell', 'profile'].includes(hash)) {
+    if (['home', 'detail', 'cars', 'finance', 'sell', 'profile', 'privacy', 'terms', 'certification'].includes(hash)) {
       return hash
     }
     return 'home'
@@ -271,18 +331,17 @@ export default function App() {
   useEffect(() => {
     const handleHash = () => {
       const hash = window.location.hash.replace('#', '')
-      const isAuth = localStorage.getItem('nova_admin_auth') === 'true' || isUserAdmin(user)
       if (hash === 'admin' || hash === 'admin-add-car' || hash === 'admin/add-car' || hash === 'add-car') {
-        setCurrentScreen(isAuth ? 'admin' : 'login')
+        setCurrentScreen(isAdminVerified ? 'admin' : 'login')
       } else if (hash === 'login') {
-        setCurrentScreen(isAuth ? 'admin' : 'login')
-      } else if (['home', 'detail', 'cars', 'finance', 'sell', 'profile'].includes(hash)) {
+        setCurrentScreen(isAdminVerified ? 'admin' : 'login')
+      } else if (['home', 'detail', 'cars', 'finance', 'sell', 'profile', 'privacy', 'terms', 'certification'].includes(hash)) {
         setCurrentScreen(hash)
       }
     }
     window.addEventListener('hashchange', handleHash)
     return () => window.removeEventListener('hashchange', handleHash)
-  }, [user])
+  }, [isAdminVerified])
 
   // Support direct car navigation via URL param ?car=<id> or reload on #detail
   useEffect(() => {
@@ -311,7 +370,8 @@ export default function App() {
   }, [cars, selectedCar, currentScreen])
 
   const handleAdminLoginSuccess = () => {
-    setIsAdminLoggedIn(true)
+    setIsAdminVerified(true)
+    setIsCheckingAdminSession(false)
     setCurrentScreen('admin')
     window.location.hash = 'admin'
     showToast('Admin Authentication Successful! Welcome to Metis Dashboard.')
@@ -319,8 +379,8 @@ export default function App() {
   }
 
   const handleAdminLogout = () => {
-    localStorage.removeItem('nova_admin_auth')
-    setIsAdminLoggedIn(false)
+    clearAdminSession()
+    setIsAdminVerified(false)
     setCurrentScreen('home')
     window.location.hash = 'home'
     showToast('Signed out of Admin Console')
@@ -448,16 +508,17 @@ export default function App() {
   }
 
   const handleNavigate = (screen, { preserveScroll = false } = {}) => {
-    const isAuth = isAdminLoggedIn || isUserAdmin(user) || localStorage.getItem('nova_admin_auth') === 'true'
     if (screen === 'admin' || screen === 'login') {
-      if (isAuth) {
-        localStorage.setItem('nova_admin_auth', 'true')
-        setIsAdminLoggedIn(true)
+      if (isAdminVerified) {
         setCurrentScreen('admin')
         window.location.hash = 'admin'
         window.scrollTo(0, 0)
         return
       }
+      setCurrentScreen('login')
+      window.location.hash = 'login'
+      window.scrollTo(0, 0)
+      return
     }
     if (!preserveScroll) pendingRestore.current = null
     setCurrentScreen(screen)
@@ -465,15 +526,32 @@ export default function App() {
     if (!preserveScroll) window.scrollTo(0, 0)
   }
 
-  const isAuthorizedAdmin = isAdminLoggedIn || isUserAdmin(user) || localStorage.getItem('nova_admin_auth') === 'true'
+  const isAuthorizedAdmin = isAdminVerified
+  const activeContactDealer = {
+    ...(selectedCar?.dealer || {}),
+    name: contactSettings.showroomName || selectedCar?.dealer?.name || DEFAULT_CONTACT_SETTINGS.showroomName,
+    location: contactSettings.showroomLocation || selectedCar?.dealer?.location || DEFAULT_CONTACT_SETTINGS.showroomLocation,
+    address: contactSettings.showroomAddress || selectedCar?.dealer?.address || DEFAULT_CONTACT_SETTINGS.showroomAddress,
+    phone: contactSettings.callPhone || selectedCar?.dealer?.phone || DEFAULT_CONTACT_SETTINGS.callPhone,
+    whatsapp: contactSettings.whatsappPhone || selectedCar?.dealer?.whatsapp || DEFAULT_CONTACT_SETTINGS.whatsappPhone,
+    hours: contactSettings.showroomHours || selectedCar?.dealer?.hours || DEFAULT_CONTACT_SETTINGS.showroomHours,
+  }
 
   // Public remote camera screen for mobile devices (outside any auth guard)
   if (remoteCameraSessionId) {
     return <RemoteCameraPhoneScreen sessionId={remoteCameraSessionId} />
   }
 
-  // If in Admin Dashboard mode (or admin navigating to login/admin), render Metis Admin Dashboard full-screen
+  // If in Admin Dashboard mode (or admin navigating to login/admin), enforce server-verified session
   if (currentScreen === 'admin' || (currentScreen === 'login' && isAuthorizedAdmin)) {
+    if (isCheckingAdminSession) {
+      return (
+        <div className="min-h-screen w-full bg-[#f8fafc] text-slate-900 flex items-center justify-center">
+          <div className="text-sm font-medium text-slate-500">Verifying admin session...</div>
+        </div>
+      )
+    }
+
     if (!isAuthorizedAdmin) {
       return (
         <div className="min-h-screen w-full bg-[#f8fafc] text-slate-900 flex flex-col justify-between selection:bg-slate-900 selection:text-white">
@@ -486,6 +564,7 @@ export default function App() {
             onOpenCall={() => setCallModalOpen(true)}
             onOpenTestDrive={() => handleBookTestDrive(selectedCar || cars[0])}
             onOpenCarAlert={handleOpenCarAlert}
+            isAdmin={isAuthorizedAdmin}
           />
           <main className="w-full flex-1">
             <AdminLoginScreen
@@ -519,6 +598,7 @@ export default function App() {
         onOpenCall={() => setCallModalOpen(true)}
         onOpenTestDrive={() => handleBookTestDrive(selectedCar || cars[0])}
         onOpenCarAlert={handleOpenCarAlert}
+        isAdmin={isAuthorizedAdmin}
         /* onOpenAgentChat={() => setAgentChatOpen(true)} */
       />
 
@@ -606,6 +686,16 @@ export default function App() {
             onSelectCar={handleSelectCar}
             onNavigate={handleNavigate}
             onOpenCarAlert={handleOpenCarAlert}
+            isAdmin={isAuthorizedAdmin}
+            contactSettings={contactSettings}
+          />
+        )}
+
+        {(currentScreen === 'privacy' || currentScreen === 'terms' || currentScreen === 'certification') && (
+          <LegalDocumentScreen
+            docType={currentScreen}
+            onBack={handleGoHome}
+            onNavigate={handleNavigate}
           />
         )}
       </main>
@@ -621,7 +711,7 @@ export default function App() {
       )}
 
       {/* Real Full-Width Responsive Footer */}
-      <Footer onNavigate={handleNavigate} onGoHome={handleGoHome} />
+      <Footer onNavigate={handleNavigate} onGoHome={handleGoHome} contactSettings={contactSettings} />
 
       {/* Floating Toast Notification */}
       {toast && (
@@ -645,16 +735,19 @@ export default function App() {
         car={selectedCar}
         isOpen={whatsAppModalOpen}
         onClose={() => setWhatsAppModalOpen(false)}
+        whatsappPhone={contactSettings.whatsappPhone}
+        showroomName={contactSettings.showroomName}
+        showroomLocation={contactSettings.showroomLocation}
       />
 
       <CallModal
-        dealer={selectedCar?.dealer}
+        dealer={activeContactDealer}
         isOpen={callModalOpen}
         onClose={() => setCallModalOpen(false)}
       />
 
       <DealerModal
-        dealer={selectedCar?.dealer}
+        dealer={activeContactDealer}
         isOpen={dealerModalOpen}
         onClose={() => setDealerModalOpen(false)}
       />

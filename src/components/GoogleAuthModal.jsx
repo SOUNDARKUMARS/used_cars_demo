@@ -139,11 +139,11 @@ export default function GoogleAuthModal() {
           <div className="mt-6 pt-4 border-t border-slate-100 text-center">
             <p className="text-xs text-slate-500 leading-relaxed">
               Protected by Google OAuth 2.0 ·{' '}
-              <a href="#terms" onClick={(e) => { e.preventDefault(); closeAuthModal(); }} className="text-slate-700 underline hover:text-slate-950 font-medium">
+              <a href="#terms" onClick={(e) => { e.preventDefault(); closeAuthModal(); window.location.hash = 'terms'; }} className="text-slate-700 underline hover:text-slate-950 font-medium">
                 Terms
               </a>{' '}
               &amp;{' '}
-              <a href="#privacy" onClick={(e) => { e.preventDefault(); closeAuthModal(); }} className="text-slate-700 underline hover:text-slate-950 font-medium">
+              <a href="#privacy" onClick={(e) => { e.preventDefault(); closeAuthModal(); window.location.hash = 'privacy'; }} className="text-slate-700 underline hover:text-slate-950 font-medium">
                 Privacy
               </a>
             </p>

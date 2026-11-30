@@ -29,15 +29,26 @@ import {
   Bell,
   Grid2X2,
   Rows2,
+  AlertCircle,
+  Landmark,
+  FileCheck2,
 } from 'lucide-react'
 import { bodyTypesData, brandLogos } from '../data/cars'
 import { trackSearch, trackFilter, trackSort } from '../lib/analytics'
 import {
   DEFAULT_HERO_CONTENT,
+  DEFAULT_SHOP_LOCATIONS,
+  DEFAULT_SITE_FAQS,
   fetchHeroContentFromSupabase,
   getCachedHeroContent,
   getStaleHeroContent,
   HERO_CONTENT_STORAGE_KEY,
+  fetchShopLocationsFromSupabase,
+  getCachedShopLocations,
+  SHOP_LOCATIONS_STORAGE_KEY,
+  fetchSiteFaqsFromSupabase,
+  getCachedSiteFaqs,
+  SITE_FAQS_STORAGE_KEY,
 } from '../lib/supabase'
 import { emiBuyerLabel, getVehicleThumbnail } from '../data/carStorage'
 import { BRAND_MAPS_URL } from '../config/brand'
@@ -260,6 +271,60 @@ export default function HomeScreen({
 
   const [heroContent, setHeroContent] = useState(() => getCachedHeroContent())
   const [isHeroLoading, setIsHeroLoading] = useState(() => !getCachedHeroContent())
+  const [shopLocations, setShopLocations] = useState(() => getCachedShopLocations() || DEFAULT_SHOP_LOCATIONS)
+  const [faqs, setFaqs] = useState(() => getCachedSiteFaqs() || DEFAULT_SITE_FAQS)
+  const [openFaqId, setOpenFaqId] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    fetchShopLocationsFromSupabase()
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) setShopLocations(rows)
+      })
+      .catch(() => {})
+    fetchSiteFaqsFromSupabase()
+      .then((rows) => {
+        if (active && Array.isArray(rows) && rows.length > 0) setFaqs(rows)
+      })
+      .catch(() => {})
+
+    const onLocationsUpdated = (e) => {
+      if (e.type === 'nova_shop_locations_updated' && Array.isArray(e.detail)) {
+        setShopLocations(e.detail)
+      } else if (e.key === SHOP_LOCATIONS_STORAGE_KEY) {
+        const cached = getCachedShopLocations()
+        if (cached) setShopLocations(cached)
+      }
+    }
+    const onFaqsUpdated = (e) => {
+      if (e.type === 'nova_site_faqs_updated' && Array.isArray(e.detail)) {
+        setFaqs(e.detail)
+      } else if (e.key === SITE_FAQS_STORAGE_KEY) {
+        const cached = getCachedSiteFaqs()
+        if (cached) setFaqs(cached)
+      }
+    }
+    window.addEventListener('nova_shop_locations_updated', onLocationsUpdated)
+    window.addEventListener('nova_site_faqs_updated', onFaqsUpdated)
+    window.addEventListener('storage', onLocationsUpdated)
+    window.addEventListener('storage', onFaqsUpdated)
+    return () => {
+      active = false
+      window.removeEventListener('nova_shop_locations_updated', onLocationsUpdated)
+      window.removeEventListener('nova_site_faqs_updated', onFaqsUpdated)
+      window.removeEventListener('storage', onLocationsUpdated)
+      window.removeEventListener('storage', onFaqsUpdated)
+    }
+  }, [])
+
+  const activeLocations = useMemo(
+    () => (shopLocations || []).filter((loc) => loc.isActive !== false),
+    [shopLocations]
+  )
+  const activeFaqs = useMemo(
+    () => (faqs || []).filter((faq) => faq.isActive !== false),
+    [faqs]
+  )
 
   useEffect(() => {
     const handleUpdate = (e) => {
@@ -1657,7 +1722,7 @@ export default function HomeScreen({
       )}
       </section>
 
-      {/* Why Harsha cars - Minimal Apple-Style Standard */}
+      {/* Why Harsha cars - Dealership Terms & Finance */}
       <section className="max-w-[1280px] mx-auto px-4 sm:px-6 my-12 sm:my-16">
         <div className="bg-slate-50/70 rounded-2xl p-6 sm:p-10 border border-slate-200/80">
           <div className="max-w-2xl mb-8">
@@ -1665,79 +1730,200 @@ export default function HomeScreen({
               THE HARSHA STANDARD
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-950 mt-1 mb-2 tracking-tight">
-              Simple. Certified. Transparent.
+              Clear Terms. Easy Finance.
             </h2>
             <p className="text-slate-600 text-sm leading-relaxed">
-              Every vehicle undergoes our 200-point physical inspection with fixed transparent pricing and complete warranty cover.
+              Straightforward booking policies, compulsory RC name transfer, and flexible loan support across Tamil Nadu.
             </p>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
             <div className="p-4 sm:p-5 rounded-xl bg-white border border-slate-200/70 shadow-2xs">
-              <ShieldCheck className="w-5 h-5 text-slate-900 mb-2" />
-              <h4 className="font-bold text-slate-950 text-sm">200+ Point Check</h4>
-              <p className="text-xs text-slate-500 mt-0.5">Engine, body & electronics inspection</p>
+              <AlertCircle className="w-5 h-5 text-slate-900 mb-2" />
+              <h4 className="font-bold text-slate-950 text-sm">Non-Refundable Advance</h4>
+              <p className="text-xs text-slate-500 mt-0.5">Booking advance amounts are non-refundable</p>
             </div>
             <div className="p-4 sm:p-5 rounded-xl bg-white border border-slate-200/70 shadow-2xs">
-              <Award className="w-5 h-5 text-slate-900 mb-2" />
-              <h4 className="font-bold text-slate-950 text-sm">1-Year Warranty</h4>
-              <p className="text-xs text-slate-500 mt-0.5">Comprehensive engine & gearbox cover</p>
+              <Landmark className="w-5 h-5 text-slate-900 mb-2" />
+              <h4 className="font-bold text-slate-950 text-sm">All-TN Bank Loans</h4>
+              <p className="text-xs text-slate-500 mt-0.5">Bank loan support available across Tamil Nadu</p>
             </div>
             <div className="p-4 sm:p-5 rounded-xl bg-white border border-slate-200/70 shadow-2xs">
-              <Clock className="w-5 h-5 text-slate-900 mb-2" />
-              <h4 className="font-bold text-slate-950 text-sm">7-Day Return</h4>
-              <p className="text-xs text-slate-500 mt-0.5">100% money back peace of mind</p>
+              <MapPin className="w-5 h-5 text-slate-900 mb-2" />
+              <h4 className="font-bold text-slate-950 text-sm">Local Finance (50 km)</h4>
+              <p className="text-xs text-slate-500 mt-0.5">Available around Erode, Coimbatore &amp; Tiruppur</p>
             </div>
             <div className="p-4 sm:p-5 rounded-xl bg-white border border-slate-200/70 shadow-2xs">
-              <CheckCircle2 className="w-5 h-5 text-slate-900 mb-2" />
-              <h4 className="font-bold text-slate-950 text-sm">Free RC Transfer</h4>
-              <p className="text-xs text-slate-500 mt-0.5">Paperwork handled with zero fees</p>
+              <FileCheck2 className="w-5 h-5 text-slate-900 mb-2" />
+              <h4 className="font-bold text-slate-950 text-sm">Name Transfer Compulsory</h4>
+              <p className="text-xs text-slate-500 mt-0.5">RC ownership transfer mandatory on every sale</p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Showroom Hub Banner (Minimalist) */}
-      <section className="max-w-[1280px] mx-auto px-4 sm:px-6 my-10 sm:my-14 mb-12 sm:mb-16">
-        <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-6">
-          <div className="flex items-center gap-4 sm:gap-5">
-            <img
-              src="/nova/dealer-thumb.jpg"
-              alt="Harsha cars Showroom"
-              className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-slate-100 shadow-2xs shrink-0"
-            />
+      {/* Frequently Asked Questions */}
+      {activeFaqs.length > 0 && (
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 my-10 sm:my-14">
+          <div className="mb-6">
+            <span className="text-xs uppercase font-bold text-slate-500 tracking-wider">
+              Got Questions?
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold text-slate-950 mt-1">
+              Frequently Asked Questions
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
+            {activeFaqs.map((faq) => {
+              const faqKey = faq.id || faq.question
+              const isOpen = openFaqId === faqKey
+              return (
+                <div
+                  key={faqKey}
+                  className="bg-white rounded-2xl border border-slate-200/80 shadow-2xs overflow-hidden self-start"
+                >
+                  <button
+                    type="button"
+                    onClick={() => setOpenFaqId(isOpen ? null : faqKey)}
+                    className="w-full px-5 py-4 text-left flex items-center justify-between gap-4 hover:bg-slate-50/70 transition"
+                    aria-expanded={isOpen}
+                  >
+                    <span className="text-sm font-semibold text-slate-950 leading-snug">
+                      {faq.question}
+                    </span>
+                    <ChevronDown
+                      className={`w-4 h-4 text-slate-500 shrink-0 transition-transform duration-200 ${
+                        isOpen ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+                  {isOpen && (
+                    <div className="px-5 pb-4 pt-1 text-xs sm:text-sm text-slate-600 leading-relaxed border-t border-slate-100">
+                      {faq.answer}
+                    </div>
+                  )}
+                </div>
+              )
+            })}
+          </div>
+        </section>
+      )}
+
+      {/* Showroom Hub(s) Banner */}
+      {activeLocations.length > 0 && (
+        <section className="max-w-[1280px] mx-auto px-4 sm:px-6 my-10 sm:my-14 mb-12 sm:mb-16">
+          {activeLocations.length === 1 ? (
+            (() => {
+              const loc = activeLocations[0]
+              return (
+                <div className="bg-white rounded-2xl p-6 sm:p-8 border border-slate-200/80 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-6">
+                  <div className="flex items-center gap-4 sm:gap-5">
+                    <img
+                      src="/nova/dealer-thumb.jpg"
+                      alt={loc.name}
+                      className="w-14 h-14 sm:w-16 sm:h-16 rounded-xl object-cover border border-slate-100 shadow-2xs shrink-0"
+                    />
+                    <div>
+                      <span className="text-xs uppercase font-bold text-slate-700 tracking-wider">
+                        {loc.isPrimary ? 'Flagship Experience Hub' : 'Showroom Hub'}
+                      </span>
+                      <h3 className="text-base sm:text-lg font-bold text-slate-950 mt-0.5">
+                        {loc.name}
+                      </h3>
+                      <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-1 mt-0.5">
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                        <span>
+                          {[loc.address || loc.city, loc.hours].filter(Boolean).join(' • ')}
+                        </span>
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-3 w-full md:w-auto">
+                    <button
+                      onClick={onOpenCall}
+                      className="flex-1 md:flex-none px-5 py-3 rounded-xl border border-slate-300 text-slate-800 font-semibold text-xs sm:text-sm hover:bg-slate-50 transition shadow-2xs"
+                    >
+                      Contact Concierge
+                    </button>
+                    <a
+                      href={loc.mapUrl || loc.mapsUrl || BRAND_MAPS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex-1 md:flex-none px-5 py-3 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-xs sm:text-sm transition text-center shadow-xs"
+                    >
+                      Get Showroom Directions
+                    </a>
+                  </div>
+                </div>
+              )
+            })()
+          ) : (
             <div>
-              <span className="text-xs uppercase font-bold text-slate-700 tracking-wider">
-                Flagship Experience Hub
-              </span>
-              <h3 className="text-base sm:text-lg font-bold text-slate-950 mt-0.5">
-                Harsha cars Tiruppur Mega Showroom
-              </h3>
-              <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-1 mt-0.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span>Harsha cars, Tiruppur • Open today till 8:30 PM</span>
-              </p>
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-5">
+                <div>
+                  <span className="text-xs uppercase font-bold text-slate-500 tracking-wider">
+                    Visit Us
+                  </span>
+                  <h2 className="text-xl sm:text-2xl font-bold text-slate-950 mt-1">
+                    Our Showroom Locations
+                  </h2>
+                </div>
+                <button
+                  onClick={onOpenCall}
+                  className="self-start sm:self-auto px-4 py-2.5 rounded-xl border border-slate-300 bg-white text-slate-800 font-semibold text-xs hover:bg-slate-50 transition shadow-2xs"
+                >
+                  Contact Concierge
+                </button>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {activeLocations.map((loc) => (
+                  <div
+                    key={loc.id || loc.name}
+                    className="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-2xs flex flex-col justify-between gap-4"
+                  >
+                    <div>
+                      <div className="flex items-center justify-between gap-2 mb-1">
+                        <span className="text-[11px] uppercase font-bold text-slate-500 tracking-wider">
+                          {loc.isPrimary ? 'Flagship Hub' : loc.city || 'Showroom Hub'}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-slate-950">{loc.name}</h3>
+                      {(loc.address || loc.city) && (
+                        <p className="text-xs text-slate-600 flex items-start gap-1.5 mt-2">
+                          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+                          <span>{loc.address || loc.city}</span>
+                        </p>
+                      )}
+                      {loc.hours && (
+                        <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1.5">
+                          <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{loc.hours}</span>
+                        </p>
+                      )}
+                      {loc.phone && (
+                        <p className="text-xs text-slate-500 flex items-center gap-1.5 mt-1.5">
+                          <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span>{loc.phone}</span>
+                        </p>
+                      )}
+                    </div>
+                    <a
+                      href={loc.mapUrl || loc.mapsUrl || BRAND_MAPS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="w-full px-4 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-xs transition text-center shadow-xs"
+                    >
+                      Get Directions
+                    </a>
+                  </div>
+                ))}
+              </div>
             </div>
-          </div>
-
-          <div className="flex items-center gap-3 w-full md:w-auto">
-            <button
-              onClick={onOpenCall}
-              className="flex-1 md:flex-none px-5 py-3 rounded-xl border border-slate-300 text-slate-800 font-semibold text-xs sm:text-sm hover:bg-slate-50 transition shadow-2xs"
-            >
-              Contact Concierge
-            </button>
-            <a
-              href={BRAND_MAPS_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="flex-1 md:flex-none px-5 py-3 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-xs sm:text-sm transition text-center shadow-xs"
-            >
-              Get Showroom Directions
-            </a>
-          </div>
-        </div>
-      </section>
+          )}
+        </section>
+      )}
     </div>
   )
 }

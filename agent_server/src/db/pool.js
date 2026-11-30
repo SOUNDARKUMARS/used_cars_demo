@@ -6,10 +6,12 @@ import logger from '../utils/logger.js';
 
 const { Pool } = pg;
 
-// Supabase Cloud JS client
-export const supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY, {
-  auth: { persistSession: false }
-});
+// Supabase Cloud JS client (prefer service role key if configured, fallback to anon key)
+export const supabase = createClient(
+  env.SUPABASE_URL,
+  env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_ANON_KEY,
+  { auth: { persistSession: false } }
+);
 
 // Optional direct PostgreSQL connection pool (if remote connection string provided)
 const hasDirectPgUrl = Boolean(

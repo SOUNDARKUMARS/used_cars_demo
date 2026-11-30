@@ -1,10 +1,47 @@
-import React from 'react'
-import { ShieldCheck, Award, Clock, MapPin, Phone } from 'lucide-react'
+import React, { useEffect, useState } from 'react'
+import { ShieldCheck, Award, Clock, MapPin, Phone, ExternalLink } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 import { BRAND_MAPS_URL, BRAND_NAME } from '../config/brand'
+import {
+  DEFAULT_SHOP_LOCATIONS,
+  fetchShopLocationsFromSupabase,
+  getCachedShopLocations,
+  SHOP_LOCATIONS_STORAGE_KEY,
+} from '../lib/supabase'
 
-export default function Footer({ onNavigate, onGoHome }) {
+export default function Footer({ onNavigate, onGoHome, contactSettings = null }) {
   const goHome = () => (onGoHome ? onGoHome() : onNavigate('home'))
+  const [locations, setLocations] = useState(() => getCachedShopLocations() || DEFAULT_SHOP_LOCATIONS)
+
+  useEffect(() => {
+    const handleUpdate = (e) => {
+      if (e.type === 'nova_shop_locations_updated' && Array.isArray(e.detail)) {
+        setLocations(e.detail)
+      } else if (e.key === SHOP_LOCATIONS_STORAGE_KEY) {
+        const cached = getCachedShopLocations()
+        if (cached) setLocations(cached)
+      }
+    }
+    window.addEventListener('nova_shop_locations_updated', handleUpdate)
+    window.addEventListener('storage', handleUpdate)
+
+    fetchShopLocationsFromSupabase()
+      .then((rows) => {
+        if (Array.isArray(rows) && rows.length > 0) setLocations(rows)
+      })
+      .catch(() => {})
+
+    return () => {
+      window.removeEventListener('nova_shop_locations_updated', handleUpdate)
+      window.removeEventListener('storage', handleUpdate)
+    }
+  }, [])
+
+  const activeLocations = locations.filter((l) => l.isActive !== false)
+  const primaryLocation = activeLocations.find((l) => l.isPrimary) || activeLocations[0]
+  const primaryMapUrl = primaryLocation?.mapUrl || BRAND_MAPS_URL
+  const primaryAddress = primaryLocation?.address || primaryLocation?.name || 'Harsha cars, Tiruppur'
+  const primaryPhone = contactSettings?.callPhone || primaryLocation?.phone || '+91 94882 12044'
   return (
     <footer className="w-full bg-[#0b0f19] text-slate-400 border-t border-slate-800/80 pt-12 pb-24 md:pb-16 text-xs">
       <div className="max-w-[1280px] mx-auto px-4 sm:px-6">
@@ -52,7 +89,7 @@ export default function Footer({ onNavigate, onGoHome }) {
         </div>
 
         {/* Links & Details Columns */}
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-8 py-10">
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-8 py-10">
           {/* Brand Info */}
           <div className="md:col-span-2 space-y-3">
             <BrandLogo
@@ -64,17 +101,17 @@ export default function Footer({ onNavigate, onGoHome }) {
             </p>
             <div className="pt-1 text-xs text-slate-300 space-y-1">
               <a
-                href={BRAND_MAPS_URL}
+                href={primaryMapUrl}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="flex items-center gap-2 hover:text-white transition"
               >
                 <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span>Harsha cars, Tiruppur</span>
+                <span>{primaryAddress}</span>
               </a>
               <p className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span>+91 94882 12044</span>
+                <span>{primaryPhone}</span>
               </p>
             </div>
           </div>
@@ -103,22 +140,6 @@ export default function Footer({ onNavigate, onGoHome }) {
                   EMI Calculator
                 </button>
               </li>
-              <li>
-                <button type="button" onClick={() => onNavigate('login')} className="transition hover:text-white">
-                  Admin
-                </button>
-              </li>
-            </ul>
-          </div>
-
-          {/* Body Types */}
-          <div>
-            <h5 className="font-bold text-white text-xs tracking-wider uppercase mb-3">Categories</h5>
-            <ul className="space-y-2 text-xs">
-              <li>Pre-Owned Luxury Sedans</li>
-              <li>Family SUVs (5 & 7 Seater)</li>
-              <li>City Hatchbacks</li>
-              <li>Certified Electric Cars</li>
             </ul>
           </div>
 
@@ -126,10 +147,23 @@ export default function Footer({ onNavigate, onGoHome }) {
           <div>
             <h5 className="font-bold text-white text-xs tracking-wider uppercase mb-3">Hubs</h5>
             <ul className="space-y-2 text-xs">
-              <li>Tiruppur Flagship Hub</li>
-              <li>Coimbatore Peelamedu Hub</li>
-              <li>Chennai OMR Megastore</li>
-              <li>Salem Highway Hub</li>
+              {activeLocations.length > 0 ? (
+                activeLocations.map((loc) => (
+                  <li key={loc.id || loc.name}>
+                    <a
+                      href={loc.mapUrl || BRAND_MAPS_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 hover:text-white transition"
+                    >
+                      <span>{loc.name}</span>
+                      <ExternalLink className="w-3 h-3 text-slate-500 shrink-0" />
+                    </a>
+                  </li>
+                ))
+              ) : (
+                <li>Tiruppur Flagship Hub</li>
+              )}
             </ul>
           </div>
         </div>
@@ -138,11 +172,17 @@ export default function Footer({ onNavigate, onGoHome }) {
         <div className="pt-6 border-t border-slate-800/70 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-400">
           <p>© 2026 {BRAND_NAME}. All rights reserved.</p>
           <div className="flex items-center gap-3">
-            <span className="hover:text-slate-300 cursor-pointer">Privacy</span>
+            <button type="button" onClick={() => onNavigate('privacy')} className="hover:text-slate-200 transition cursor-pointer">
+              Privacy
+            </button>
             <span>•</span>
-            <span className="hover:text-slate-300 cursor-pointer">Terms</span>
+            <button type="button" onClick={() => onNavigate('terms')} className="hover:text-slate-200 transition cursor-pointer">
+              Terms
+            </button>
             <span>•</span>
-            <span className="hover:text-slate-300 cursor-pointer">Certification Standards</span>
+            <button type="button" onClick={() => onNavigate('certification')} className="hover:text-slate-200 transition cursor-pointer">
+              Certification Standards
+            </button>
           </div>
         </div>
       </div>

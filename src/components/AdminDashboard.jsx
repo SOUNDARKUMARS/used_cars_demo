@@ -106,6 +106,11 @@ import SalesRangeBar from './SalesRangeBar'
 import BrandLogo from './BrandLogo'
 import { BRAND_NAME } from '../config/brand'
 import {
+  getCachedContactSettings,
+  fetchContactSettingsFromSupabase,
+  saveContactSettingsToSupabase,
+} from '../lib/contactSettings'
+import {
   renderFeatureIcon,
   BODY_TYPE_DEFAULT_FEATURES,
   getFeaturesByIds,
@@ -303,6 +308,36 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
   const [newBookingModalOpen, setNewBookingModalOpen] = useState(false)
   const [editingDraft, setEditingDraft] = useState(null)
   const [saleModalCar, setSaleModalCar] = useState(null)
+
+  // Editable Contact & WhatsApp Numbers
+  const [contactForm, setContactForm] = useState(() => getCachedContactSettings())
+  const [contactSaving, setContactSaving] = useState(false)
+  const [contactNotice, setContactNotice] = useState(null)
+
+  useEffect(() => {
+    let active = true
+    fetchContactSettingsFromSupabase().then((settings) => {
+      if (active && settings) setContactForm(settings)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleSaveContactSettings = async (e) => {
+    e.preventDefault()
+    setContactSaving(true)
+    setContactNotice(null)
+    try {
+      const saved = await saveContactSettingsToSupabase(contactForm)
+      setContactForm(saved)
+      setContactNotice({ type: 'success', text: 'Call & WhatsApp numbers updated across the entire site.' })
+    } catch (err) {
+      setContactNotice({ type: 'warning', text: err.message || 'Could not sync to database.' })
+    } finally {
+      setContactSaving(false)
+    }
+  }
 
   // Features Bank Modal state
   const [featuresModalOpen, setFeaturesModalOpen] = useState(false)
@@ -1597,7 +1632,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                 </li>
                 */}
 
-                {/* 6c. Hero Page */}
+                {/* 6c. Site Content (Hero, Locations, FAQs, Legal) */}
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1607,8 +1642,8 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     }}
                     className={`nav-link w-100 text-start border-0 d-flex align-items-center ${activeTab === 'hero' ? 'active' : ''}`}
                   >
-                    <i className="bi bi-image me-2"></i>
-                    <span>Hero Page</span>
+                    <i className="bi bi-layout-text-window-reverse me-2"></i>
+                    <span>Site Content</span>
                   </button>
                 </li>
 
@@ -3804,21 +3839,100 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
 
                 <div className="row g-4">
                   <div className="col-lg-6">
-                    <div className="card border-0 shadow-sm p-4">
-                      <h4 className="fw-bold small mb-3">Showroom Location & Contact</h4>
-                      <div className="mb-3">
-                        <label className="form-label small fw-semibold">Primary Hub Name</label>
-                        <input type="text" className="form-control form-control-sm" readOnly value={BRAND_NAME} />
+                    <form onSubmit={handleSaveContactSettings} className="card border-0 shadow-sm p-4">
+                      <div className="d-flex justify-content-between align-items-center mb-3">
+                        <h4 className="fw-bold small mb-0">Call &amp; WhatsApp Numbers</h4>
+                        <span className="badge bg-dark-subtle text-dark">Live Site-Wide</span>
                       </div>
+                      <p className="text-muted small mb-3">
+                        Set which numbers customers reach when tapping the header Call icon, Car Detail Call/WhatsApp buttons, Dealer popup, Profile support, or Footer.
+                      </p>
+
+                      {contactNotice && (
+                        <div className={`alert alert-${contactNotice.type} py-2 small`} role="status">
+                          {contactNotice.text}
+                        </div>
+                      )}
+
                       <div className="mb-3">
-                        <label className="form-label small fw-semibold">Hub Address (Tiruppur)</label>
-                        <textarea className="form-control form-control-sm" rows="2" readOnly value="14, Avinashi Main Road, Gandhi Nagar, Tiruppur, Tamil Nadu - 641603" />
+                        <label className="form-label small fw-semibold">Calling Phone Number *</label>
+                        <input
+                          type="tel"
+                          required
+                          className="form-control form-control-sm"
+                          placeholder="+91 94882 12044"
+                          value={contactForm.callPhone}
+                          onChange={(e) => setContactForm((p) => ({ ...p, callPhone: e.target.value }))}
+                        />
                       </div>
+
                       <div className="mb-3">
-                        <label className="form-label small fw-semibold">Concierge Phone Line</label>
-                        <input type="text" className="form-control form-control-sm" readOnly value="+91 94882 12044" />
+                        <div className="d-flex justify-content-between align-items-center mb-1">
+                          <label className="form-label small fw-semibold mb-0">WhatsApp Number *</label>
+                          <button
+                            type="button"
+                            className="btn btn-link btn-sm p-0 text-decoration-none"
+                            style={{ fontSize: 12 }}
+                            onClick={() => setContactForm((p) => ({ ...p, whatsappPhone: p.callPhone }))}
+                          >
+                            Same as Call Number
+                          </button>
+                        </div>
+                        <input
+                          type="tel"
+                          required
+                          className="form-control form-control-sm"
+                          placeholder="+91 94882 12044"
+                          value={contactForm.whatsappPhone}
+                          onChange={(e) => setContactForm((p) => ({ ...p, whatsappPhone: e.target.value }))}
+                        />
                       </div>
-                    </div>
+
+                      <div className="row g-2 mb-3">
+                        <div className="col-sm-6">
+                          <label className="form-label small fw-semibold">Primary Showroom Name</label>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            value={contactForm.showroomName}
+                            onChange={(e) => setContactForm((p) => ({ ...p, showroomName: e.target.value }))}
+                          />
+                        </div>
+                        <div className="col-sm-6">
+                          <label className="form-label small fw-semibold">City / Location</label>
+                          <input
+                            type="text"
+                            className="form-control form-control-sm"
+                            value={contactForm.showroomLocation}
+                            onChange={(e) => setContactForm((p) => ({ ...p, showroomLocation: e.target.value }))}
+                          />
+                        </div>
+                      </div>
+
+                      <div className="mb-3">
+                        <label className="form-label small fw-semibold">Showroom Address</label>
+                        <textarea
+                          className="form-control form-control-sm"
+                          rows="2"
+                          value={contactForm.showroomAddress}
+                          onChange={(e) => setContactForm((p) => ({ ...p, showroomAddress: e.target.value }))}
+                        />
+                      </div>
+
+                      <div className="mb-3">
+                        <label className="form-label small fw-semibold">Opening Hours</label>
+                        <input
+                          type="text"
+                          className="form-control form-control-sm"
+                          value={contactForm.showroomHours}
+                          onChange={(e) => setContactForm((p) => ({ ...p, showroomHours: e.target.value }))}
+                        />
+                      </div>
+
+                      <button type="submit" className="btn btn-dark btn-sm w-100" disabled={contactSaving}>
+                        {contactSaving ? 'Saving...' : 'Save Contact Numbers'}
+                      </button>
+                    </form>
                   </div>
 
                   <div className="col-lg-6">

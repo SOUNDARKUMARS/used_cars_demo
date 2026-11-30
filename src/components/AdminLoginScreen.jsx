@@ -1,47 +1,33 @@
-import React, { useState, useEffect } from 'react'
-import { ShieldCheck, Lock, Mail, Eye, EyeOff, ArrowLeft, AlertCircle, CheckCircle2 } from 'lucide-react'
-import { useAuth } from '../context/AuthContext'
-import { isUserAdmin } from '../context/authUtils'
+import React, { useState } from 'react'
+import { Lock, Mail, Eye, EyeOff, ArrowLeft, AlertCircle, CheckCircle2 } from 'lucide-react'
 import BrandLogo from './BrandLogo'
 import { BRAND_NAME } from '../config/brand'
+import { loginAdmin } from '../lib/adminAuth'
 
 export default function AdminLoginScreen({ onLoginSuccess, onBack }) {
-  const { user } = useAuth()
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
-  const [rememberMe, setRememberMe] = useState(true)
 
-  // If user is already authenticated as designated admin, bypass directly
-  useEffect(() => {
-    if (isUserAdmin(user)) {
-      localStorage.setItem('nova_admin_auth', 'true')
-      onLoginSuccess()
-    }
-  }, [user, onLoginSuccess])
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
     setError('')
     setLoading(true)
 
-    setTimeout(() => {
-      const cleanUser = username.trim().toLowerCase()
-      const cleanPass = password.trim()
-
-      if (cleanUser === 'admin@123' && cleanPass === '1212') {
-        if (rememberMe) {
-          localStorage.setItem('nova_admin_auth', 'true')
-        }
-        setLoading(false)
-        onLoginSuccess()
-      } else {
-        setLoading(false)
-        setError("Invalid credentials. Please enter authorized username and password.")
-      }
-    }, 400)
+    try {
+      await loginAdmin({
+        username: username.trim(),
+        password
+      })
+      setPassword('')
+      onLoginSuccess()
+    } catch (err) {
+      setError(err.message || 'Invalid credentials. Please enter authorized username and password.')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return (
@@ -50,6 +36,7 @@ export default function AdminLoginScreen({ onLoginSuccess, onBack }) {
         {/* Header */}
         <div className="text-center relative">
           <button
+            type="button"
             onClick={onBack}
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-slate-900 mb-6 transition"
           >
@@ -80,13 +67,14 @@ export default function AdminLoginScreen({ onLoginSuccess, onBack }) {
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-              Admin Username / Email
+              Admin Username
             </label>
             <div className="relative">
               <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
                 required
+                autoComplete="username"
                 value={username}
                 onChange={(e) => {
                   setUsername(e.target.value)
@@ -107,35 +95,29 @@ export default function AdminLoginScreen({ onLoginSuccess, onBack }) {
               <input
                 type={showPassword ? 'text' : 'password'}
                 required
+                autoComplete="current-password"
                 value={password}
                 onChange={(e) => {
                   setPassword(e.target.value)
                   setError('')
                 }}
-                placeholder="••••"
+                placeholder="••••••••"
                 className="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-slate-900/20 focus:border-slate-900 text-sm font-medium transition bg-slate-50/50 hover:bg-white"
               />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 transition"
+                aria-label={showPassword ? 'Hide password' : 'Show password'}
               >
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
           </div>
 
-          <div className="flex items-center justify-between text-xs pt-1">
-            <label className="flex items-center gap-2 cursor-pointer text-slate-600">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(e) => setRememberMe(e.target.checked)}
-                className="w-4 h-4 rounded text-slate-900 border-slate-300 focus:ring-slate-900"
-              />
-              <span>Remember session</span>
-            </label>
-            <span className="text-slate-400">Authorized Personnel Only</span>
+          <div className="flex items-center justify-between text-xs pt-1 text-slate-400">
+            <span>Server-verified session (8h expiry)</span>
+            <span>Authorized Personnel Only</span>
           </div>
 
           <button
@@ -164,4 +146,3 @@ export default function AdminLoginScreen({ onLoginSuccess, onBack }) {
     </div>
   )
 }
-

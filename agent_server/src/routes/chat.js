@@ -22,6 +22,7 @@ export async function chatRoutes(fastify) {
       const result = await agentEngine.run({
         prompt: prompt.trim(),
         sessionId: sessionId || (userId ? `user_${userId}` : undefined),
+        channel: 'web',
         userId: userId || undefined,
         customerName: customerName || undefined,
         history: Array.isArray(history) ? history : undefined
@@ -68,6 +69,7 @@ export async function chatRoutes(fastify) {
       const result = await agentEngine.run({
         prompt: prompt.trim(),
         sessionId: sessionId || (userId ? `user_${userId}` : undefined),
+        channel: 'web',
         userId: userId || undefined,
         customerName: customerName || undefined,
         history: Array.isArray(history) ? history : undefined,

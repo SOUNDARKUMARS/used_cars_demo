@@ -2,8 +2,10 @@ import { getCostSummary } from '../services/costLogger.js';
 import { supabase } from '../db/pool.js';
 import logger from '../utils/logger.js';
 import { checkAndCompactSession, getCompactedSummaries } from '../services/compactionService.js';
+import { requireAdminAuth } from '../utils/adminAuth.js';
 
 export async function analyticsRoutes(fastify) {
+  fastify.addHook('preHandler', requireAdminAuth);
   /**
    * Aggregated cost & usage metrics
    * GET /api/v1/agent/analytics/summary

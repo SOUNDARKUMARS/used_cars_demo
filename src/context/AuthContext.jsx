@@ -300,19 +300,18 @@ export function AuthProvider({ children }) {
     }
   }, [])
 
-  // Demo / Quick Sign In with Google for seamless testing
+  // Guest sign-in for customer browsing/testing (never uses a real or privileged email)
   const loginWithGoogleMock = useCallback(
-    (customEmail = null) => {
-      const email = customEmail || 'soundartdc@gmail.com'
-      const name = email === 'soundartdc@gmail.com' ? 'Soundar' : email.split('@')[0].replace('.', ' ').replace(/\b\w/g, (l) => l.toUpperCase())
+    () => {
       const profile = {
-        id: `google-${Date.now()}`,
-        name: name,
-        firstName: name.split(' ')[0],
-        email: email,
-        picture: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=150&auto=format&fit=crop&q=80',
-        verifiedEmail: true,
-        provider: 'google',
+        id: `guest-${Date.now()}`,
+        name: 'Guest Visitor',
+        firstName: 'Guest',
+        email: '',
+        isGuest: true,
+        picture: '',
+        verifiedEmail: false,
+        provider: 'guest',
         signedInAt: new Date().toISOString(),
       }
       const saved = saveUserSession(profile)
@@ -321,13 +320,12 @@ export function AuthProvider({ children }) {
       } catch {
         // ignore
       }
-      openPhonePromptIfNeeded(saved, { force: true })
       if (authModalState.pendingAction) {
         authModalState.pendingAction(profile)
       }
       setAuthModalState((prev) => ({ ...prev, isOpen: false, pendingAction: null }))
     },
-    [authModalState, saveUserSession, openPhonePromptIfNeeded]
+    [authModalState, saveUserSession]
   )
 
   // Sign out user
@@ -344,6 +342,7 @@ export function AuthProvider({ children }) {
     }
     localStorage.removeItem('nova_admin_auth')
     try {
+      sessionStorage.removeItem('harsha_admin_session_token')
       sessionStorage.removeItem(PHONE_SKIP_KEY)
     } catch {
       // ignore

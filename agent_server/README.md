@@ -1,3 +1,6 @@
+cd /Users/admin/Desktop/websites/used_car/site/agent_server
+npm run dev
+
 # Harsha Cars AI Agent Server
 
 Modular, high-performance Node.js backend agent for **Harsha cars** pre-owned vehicle dealership in Tamil Nadu (Tiruppur & Coimbatore hubs).

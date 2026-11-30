@@ -2,6 +2,7 @@ import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, MapPin, Star, Phone, Clock, ShieldCheck, Navigation } from 'lucide-react'
 import { BRAND_MAPS_URL } from '../config/brand'
+import { formatTelHref } from '../lib/contactSettings'
 
 export default function DealerModal({ dealer, isOpen, onClose }) {
   return (
@@ -89,7 +90,7 @@ export default function DealerModal({ dealer, isOpen, onClose }) {
                 <Navigation className="w-3.5 h-3.5" /> Get Directions
               </a>
               <a
-                href={`tel:${dealer.phone}`}
+                href={formatTelHref(dealer.phone)}
                 className="py-3 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-xs flex items-center justify-center gap-1.5 transition active:scale-95"
               >
                 <Phone className="w-3.5 h-3.5" /> Call Dealership

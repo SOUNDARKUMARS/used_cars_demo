@@ -2,6 +2,7 @@
  * agentApi.js
  * Client library connecting the Harsha Cars frontend to the modular Agent Server
  */
+import { getAdminSessionHeaders } from './adminAuth';
 
 const DEFAULT_AGENT_BASE = 'http://localhost:4001/api/v1/agent';
 
@@ -257,7 +258,9 @@ FROM public.agent_messages;`;
 export async function fetchAgentAnalyticsSummary() {
   const baseUrl = getAgentApiUrl();
   try {
-    const res = await fetch(`${baseUrl}/analytics/summary`);
+    const res = await fetch(`${baseUrl}/analytics/summary`, {
+      headers: getAdminSessionHeaders()
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     return json.data || json;
@@ -273,7 +276,9 @@ export async function fetchAgentAnalyticsSummary() {
 export async function fetchAgentAnalyticsMessages(limit = 50) {
   const baseUrl = getAgentApiUrl();
   try {
-    const res = await fetch(`${baseUrl}/analytics/messages?limit=${limit}`);
+    const res = await fetch(`${baseUrl}/analytics/messages?limit=${limit}`, {
+      headers: getAdminSessionHeaders()
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     return json;
@@ -289,7 +294,9 @@ export async function fetchAgentAnalyticsMessages(limit = 50) {
 export async function fetchAgentAnalyticsSessions() {
   const baseUrl = getAgentApiUrl();
   try {
-    const res = await fetch(`${baseUrl}/analytics/sessions`);
+    const res = await fetch(`${baseUrl}/analytics/sessions`, {
+      headers: getAdminSessionHeaders()
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     return json;
@@ -308,7 +315,9 @@ export async function fetchAgentAnalyticsSummaries(sessionId = '') {
     const url = sessionId
       ? `${baseUrl}/analytics/summaries?sessionId=${encodeURIComponent(sessionId)}`
       : `${baseUrl}/analytics/summaries`;
-    const res = await fetch(url);
+    const res = await fetch(url, {
+      headers: getAdminSessionHeaders()
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const json = await res.json();
     return json;
@@ -326,7 +335,7 @@ export async function triggerAgentCompaction({ sessionId, force = true }) {
   try {
     const res = await fetch(`${baseUrl}/compact`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAdminSessionHeaders() },
       body: JSON.stringify({ sessionId, force })
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -345,7 +354,9 @@ export async function fetchInstagramStatus() {
   // Strip '/agent' to access '/api/v1/instagram/status'
   const rootApi = baseUrl.replace(/\/agent\/?$/, '');
   try {
-    const res = await fetch(`${rootApi}/instagram/status`);
+    const res = await fetch(`${rootApi}/instagram/status`, {
+      headers: getAdminSessionHeaders()
+    });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
   } catch (err) {
@@ -363,7 +374,7 @@ export async function simulateInstagramMessage(prompt, senderId = 'admin_tester'
   try {
     const res = await fetch(`${rootApi}/instagram/simulate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...getAdminSessionHeaders() },
       body: JSON.stringify({ prompt, senderId })
     });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);

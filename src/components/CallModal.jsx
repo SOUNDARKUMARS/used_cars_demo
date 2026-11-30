@@ -1,6 +1,7 @@
 import React from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Phone, Clock, MapPin } from 'lucide-react'
+import { formatTelHref } from '../lib/contactSettings'
 
 export default function CallModal({ dealer, isOpen, onClose }) {
   return (
@@ -44,7 +45,7 @@ export default function CallModal({ dealer, isOpen, onClose }) {
                 Direct Concierge Desk
               </p>
               <a
-                href={`tel:${dealer.phone}`}
+                href={formatTelHref(dealer.phone)}
                 className="text-xl font-bold font-mono text-slate-900 hover:text-slate-600 transition"
               >
                 {dealer.phone}
@@ -56,7 +57,7 @@ export default function CallModal({ dealer, isOpen, onClose }) {
 
             <div className="space-y-2">
               <a
-                href={`tel:${dealer.phone}`}
+                href={formatTelHref(dealer.phone)}
                 className="w-full py-3 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-xs flex items-center justify-center gap-2 shadow-md transition active:scale-[0.98]"
               >
                 <Phone className="w-3.5 h-3.5" /> Call Showroom Now

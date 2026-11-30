@@ -167,7 +167,7 @@ export async function checkAndCompactSession(sessionId, force = false) {
     const formattedTurns = batch
       .map(
         (m, idx) =>
-          `Turn ${idx + 1}:\nCustomer: ${m.user_prompt}\nSales Assistant: ${m.assistant_response}`
+          `Turn ${idx + 1}:\nCustomer: ${m.user_prompt}\nSales Assistant: ${m.assistant_response || '(no reply sent — auto-reply paused)'}`
       )
       .join('\n\n');
 

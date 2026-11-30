@@ -7,6 +7,7 @@ import healthRoutes from './routes/health.js';
 import chatRoutes from './routes/chat.js';
 import analyticsRoutes from './routes/analytics.js';
 import instagramWebhookRoutes from './routes/instagramWebhook.js';
+import adminRoutes from './routes/admin.js';
 
 export async function buildApp(opts = {}) {
   const app = Fastify({
@@ -18,7 +19,18 @@ export async function buildApp(opts = {}) {
   await app.register(cors, {
     origin: true,
     credentials: true,
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS']
+    methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']
+  });
+
+  // Security headers on all responses (and no-store cache control for admin routes)
+  app.addHook('onSend', async (request, reply, payload) => {
+    reply.header('X-Content-Type-Options', 'nosniff');
+    reply.header('X-Frame-Options', 'DENY');
+    reply.header('Referrer-Policy', 'no-referrer');
+    if (request.url.startsWith('/v1/admin')) {
+      reply.header('Cache-Control', 'no-store');
+    }
+    return payload;
   });
 
   // Register modular routes
@@ -26,6 +38,7 @@ export async function buildApp(opts = {}) {
   await app.register(chatRoutes);
   await app.register(analyticsRoutes);
   await app.register(instagramWebhookRoutes);
+  await app.register(adminRoutes);
 
   // Welcome route
   app.get('/', async (request, reply) => {
@@ -41,7 +54,13 @@ export async function buildApp(opts = {}) {
         sessionMessages: 'GET /api/v1/agent/messages/:sessionId',
         instagramStatus: 'GET /api/v1/instagram/status',
         instagramWebhook: 'GET/POST /api/v1/instagram/webhook',
-        instagramSimulate: 'POST /api/v1/instagram/simulate'
+        instagramSimulate: 'POST /api/v1/instagram/simulate',
+        adminStats: 'GET /v1/admin/stats',
+        adminSettings: 'GET/PUT /v1/admin/agent/settings',
+        adminPreview: 'POST /v1/admin/agent/preview',
+        adminConversations: 'GET /v1/admin/conversations',
+        adminConversationDetail: 'GET/PATCH/DELETE /v1/admin/conversations/:id',
+        adminClassifyConversations: 'POST /v1/admin/conversations/classify'
       }
     });
   });

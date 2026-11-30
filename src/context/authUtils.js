@@ -1,12 +1,5 @@
-// Super Admin Email designated by Nova Motors
-export const ADMIN_EMAIL = 'soundartdc@gmail.com'
-
-export function isUserAdmin(user) {
-  if (!user || !user.email) return false
-  return user.email.trim().toLowerCase() === ADMIN_EMAIL.toLowerCase()
-}
-
-// Helper to decode Google JWT ID Token without external dependencies
+// Helper to decode Google JWT ID Token for customer sign-in display.
+// Admin authorization is strictly verified server-side via agent_server (.env credentials).
 export function decodeGoogleCredential(token) {
   try {
     const base64Url = token.split('.')[1]

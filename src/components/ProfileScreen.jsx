@@ -14,7 +14,6 @@ import {
   Plus,
 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
-import { isUserAdmin } from '../context/authUtils'
 import UserAvatar from './UserAvatar'
 import {
   formatINR,
@@ -22,6 +21,11 @@ import {
   deleteStoredReminder,
 } from '../data/carStorage'
 import { deleteReminderFromSupabase } from '../lib/supabase'
+import {
+  DEFAULT_CONTACT_SETTINGS,
+  formatTelHref,
+  getCachedContactSettings,
+} from '../lib/contactSettings'
 
 export default function ProfileScreen({
   cars = [],
@@ -29,7 +33,10 @@ export default function ProfileScreen({
   onSelectCar,
   onNavigate,
   onOpenCarAlert,
+  isAdmin = false,
+  contactSettings = null,
 }) {
+  const activeContact = contactSettings || getCachedContactSettings() || DEFAULT_CONTACT_SETTINGS
   const { user, requireAuth, logout } = useAuth()
   const wishlistedCars = (cars || []).filter((c) => wishlist.includes(c.id))
 
@@ -303,12 +310,15 @@ export default function ProfileScreen({
               <span className="font-semibold text-slate-900">Direct Support Concierge</span>
               <p className="text-xs text-slate-400 mt-0.5">Dedicated automotive advisor for your account</p>
             </div>
-            <a href="tel:+919488212044" className="text-slate-900 font-bold hover:underline">
-              +91 94882 12044
+            <a
+              href={formatTelHref(activeContact.callPhone)}
+              className="text-slate-900 font-bold hover:underline"
+            >
+              {activeContact.callPhone}
             </a>
           </div>
 
-          {isUserAdmin(user) && (
+          {isAdmin && (
             <div className="py-3.5 flex items-center justify-between text-slate-700">
               <div>
                 <span className="font-semibold text-slate-900 flex items-center gap-1.5">
