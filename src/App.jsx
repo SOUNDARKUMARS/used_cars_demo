@@ -26,6 +26,7 @@ import { useAuth } from './context/AuthContext'
 import {
   clearAdminSession,
   getStoredAdminToken,
+  isStaffRole,
   verifyAdminSession,
 } from './lib/adminAuth'
 import { getStoredCars, saveStoredCars } from './data/carStorage'
@@ -76,7 +77,7 @@ function getRemoteCameraSessionId() {
 }
 
 export default function App() {
-  const { user, requireAuth } = useAuth()
+  const { user, requireAuth, logout, userAccess, userAccessLoading } = useAuth()
   const [remoteCameraSessionId, setRemoteCameraSessionId] = useState(getRemoteCameraSessionId)
   const [cars, setCars] = useState(getStoredCars)
   const [contactSettings, setContactSettings] = useState(() => getCachedContactSettings())
@@ -162,12 +163,12 @@ export default function App() {
   }, [])
 
   // Navigation: 'home' | 'detail' | 'cars' | 'finance' | 'sell' | 'profile' | 'login' | 'admin'
-  const [isAdminVerified, setIsAdminVerified] = useState(false)
+  const [passwordStaffUser, setPasswordStaffUser] = useState(null)
   const [isCheckingAdminSession, setIsCheckingAdminSession] = useState(() =>
     Boolean(getStoredAdminToken())
   )
 
-  // Always verify any stored admin session token server-side on mount
+  // Always verify any stored staff session token in Supabase on mount
   useEffect(() => {
     let active = true
     try {
@@ -179,14 +180,22 @@ export default function App() {
       const token = getStoredAdminToken()
       if (!token) {
         if (active) {
-          setIsAdminVerified(false)
+          setPasswordStaffUser(null)
           setIsCheckingAdminSession(false)
         }
         return
       }
       const res = await verifyAdminSession()
       if (active) {
-        setIsAdminVerified(Boolean(res?.authenticated))
+        if (res?.authenticated && res?.user && isStaffRole(res.user.role) && res.user.isActive !== false) {
+          setPasswordStaffUser({
+            ...res.user,
+            sessionToken: res.token,
+            authMethod: 'password',
+          })
+        } else {
+          setPasswordStaffUser(null)
+        }
         setIsCheckingAdminSession(false)
       }
     }
@@ -195,6 +204,22 @@ export default function App() {
       active = false
     }
   }, [])
+
+  const activeStaffUser = React.useMemo(() => {
+    if (passwordStaffUser && passwordStaffUser.isActive !== false && isStaffRole(passwordStaffUser.role)) {
+      return passwordStaffUser
+    }
+    if (userAccess && userAccess.isActive !== false && isStaffRole(userAccess.role)) {
+      return {
+        ...userAccess,
+        authMethod: 'google',
+      }
+    }
+    return null
+  }, [passwordStaffUser, userAccess])
+
+  const isAdminVerified = Boolean(activeStaffUser)
+  const isCheckingStaffAuth = isCheckingAdminSession || userAccessLoading
 
   const getInitialScreen = () => {
     const hash = window.location.hash.replace('#', '')
@@ -369,21 +394,32 @@ export default function App() {
     }
   }, [cars, selectedCar, currentScreen])
 
-  const handleAdminLoginSuccess = () => {
-    setIsAdminVerified(true)
+  const handleAdminLoginSuccess = (loginResult) => {
+    if (loginResult?.user) {
+      setPasswordStaffUser({
+        ...loginResult.user,
+        sessionToken: loginResult.token || null,
+        authMethod: 'password',
+      })
+    }
     setIsCheckingAdminSession(false)
     setCurrentScreen('admin')
     window.location.hash = 'admin'
-    showToast('Admin Authentication Successful! Welcome to Metis Dashboard.')
+    const roleLabel = loginResult?.user?.role === 'employee' ? 'Employee' : 'Admin'
+    showToast(`${roleLabel} Authentication Successful! Welcome to Metis Dashboard.`)
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  const handleAdminLogout = () => {
+  const handleAdminLogout = async () => {
+    const wasGoogleStaff = Boolean(user && !passwordStaffUser)
     clearAdminSession()
-    setIsAdminVerified(false)
+    setPasswordStaffUser(null)
+    if (wasGoogleStaff) {
+      await logout()
+    }
     setCurrentScreen('home')
     window.location.hash = 'home'
-    showToast('Signed out of Admin Console')
+    showToast('Signed out of Console')
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
@@ -542,12 +578,12 @@ export default function App() {
     return <RemoteCameraPhoneScreen sessionId={remoteCameraSessionId} />
   }
 
-  // If in Admin Dashboard mode (or admin navigating to login/admin), enforce server-verified session
+  // If in Admin Dashboard mode (or staff navigating to login/admin), enforce Supabase-verified session
   if (currentScreen === 'admin' || (currentScreen === 'login' && isAuthorizedAdmin)) {
-    if (isCheckingAdminSession) {
+    if (isCheckingStaffAuth) {
       return (
         <div className="min-h-screen w-full bg-[#f8fafc] text-slate-900 flex items-center justify-center">
-          <div className="text-sm font-medium text-slate-500">Verifying admin session...</div>
+          <div className="text-sm font-medium text-slate-500">Verifying staff access...</div>
         </div>
       )
     }
@@ -565,6 +601,7 @@ export default function App() {
             onOpenTestDrive={() => handleBookTestDrive(selectedCar || cars[0])}
             onOpenCarAlert={handleOpenCarAlert}
             isAdmin={isAuthorizedAdmin}
+            staffRole={activeStaffUser?.role || null}
           />
           <main className="w-full flex-1">
             <AdminLoginScreen
@@ -582,6 +619,7 @@ export default function App() {
         onLogout={handleAdminLogout}
         onReturnToStore={handleGoHome}
         cars={cars}
+        staffUser={activeStaffUser}
       />
     )
   }
@@ -599,6 +637,7 @@ export default function App() {
         onOpenTestDrive={() => handleBookTestDrive(selectedCar || cars[0])}
         onOpenCarAlert={handleOpenCarAlert}
         isAdmin={isAuthorizedAdmin}
+        staffRole={activeStaffUser?.role || null}
         /* onOpenAgentChat={() => setAgentChatOpen(true)} */
       />
 
@@ -687,6 +726,7 @@ export default function App() {
             onNavigate={handleNavigate}
             onOpenCarAlert={handleOpenCarAlert}
             isAdmin={isAuthorizedAdmin}
+            staffRole={activeStaffUser?.role || null}
             contactSettings={contactSettings}
           />
         )}

@@ -34,6 +34,7 @@ export default function ProfileScreen({
   onNavigate,
   onOpenCarAlert,
   isAdmin = false,
+  staffRole = null,
   contactSettings = null,
 }) {
   const activeContact = contactSettings || getCachedContactSettings() || DEFAULT_CONTACT_SETTINGS
@@ -323,15 +324,19 @@ export default function ProfileScreen({
               <div>
                 <span className="font-semibold text-slate-900 flex items-center gap-1.5">
                   <ShieldCheck className="w-4 h-4 text-slate-900" />
-                  Dealership Administration
+                  {staffRole === 'employee' ? 'Staff Portal' : 'Dealership Administration'}
                 </span>
-                <p className="text-xs text-slate-500 mt-0.5">Harsha cars admin console for cars inventory, test drives & leads</p>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {staffRole === 'employee'
+                    ? 'Access your assigned dealership workspace tabs'
+                    : 'Harsha cars admin console for cars inventory, test drives & leads'}
+                </p>
               </div>
               <button
                 onClick={() => onNavigate && onNavigate('admin')}
                 className="px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-800 font-bold text-xs transition active:scale-95"
               >
-                Open Admin Console
+                {staffRole === 'employee' ? 'Open Staff Console' : 'Open Admin Console'}
               </button>
             </div>
           )}

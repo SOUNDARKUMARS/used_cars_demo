@@ -1,6 +1,11 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { decodeGoogleCredential } from './authUtils'
+import {
+  clearAdminSession,
+  fetchUserAccessByEmail,
+  syncGoogleUserToDb,
+} from '../lib/adminAuth'
 
 const GOOGLE_CLIENT_ID =
   import.meta.env.VITE_GOOGLE_CLIENT_ID ||
@@ -69,7 +74,54 @@ export function AuthProvider({ children }) {
     typeof window !== 'undefined' && Boolean(window.google?.accounts?.id)
   )
   const [authError, setAuthError] = useState(null)
+  const [userAccess, setUserAccess] = useState(null)
+  const [userAccessLoading, setUserAccessLoading] = useState(() => Boolean(user?.email && !user?.isGuest))
   const tokenClientRef = useRef(null)
+
+  const refreshUserAccess = useCallback(async (targetProfile = null) => {
+    const activeProfile = targetProfile || user
+    if (!activeProfile?.email || activeProfile?.isGuest) {
+      setUserAccess(null)
+      setUserAccessLoading(false)
+      return null
+    }
+    setUserAccessLoading(true)
+    try {
+      let access = await fetchUserAccessByEmail(activeProfile.email)
+      if (!access) {
+        access = await syncGoogleUserToDb(activeProfile)
+      }
+      setUserAccess(access)
+      return access
+    } finally {
+      setUserAccessLoading(false)
+    }
+  }, [user])
+
+  useEffect(() => {
+    let active = true
+    if (!user?.email || user?.isGuest) {
+      return () => {
+        active = false
+      }
+    }
+    syncGoogleUserToDb(user)
+      .then((access) => {
+        if (active) {
+          setUserAccess(access)
+          setUserAccessLoading(false)
+        }
+      })
+      .catch(() => {
+        if (active) setUserAccessLoading(false)
+      })
+    return () => {
+      active = false
+    }
+  }, [user])
+
+  const effectiveUserAccess = user?.email && !user?.isGuest ? userAccess : null
+  const effectiveUserAccessLoading = Boolean(user?.email && !user?.isGuest) && userAccessLoading
 
   // Save or clear user session in localStorage and broadcast
   const saveUserSession = useCallback((userData) => {
@@ -340,13 +392,13 @@ export function AuthProvider({ children }) {
     } catch (e) {
       console.warn('Logout notice:', e)
     }
-    localStorage.removeItem('nova_admin_auth')
+    clearAdminSession()
     try {
-      sessionStorage.removeItem('harsha_admin_session_token')
       sessionStorage.removeItem(PHONE_SKIP_KEY)
     } catch {
       // ignore
     }
+    setUserAccess(null)
     setPhonePromptOpen(false)
     saveUserSession(null)
   }, [user, saveUserSession])
@@ -425,6 +477,9 @@ export function AuthProvider({ children }) {
     phonePromptOpen,
     saveAccountPhone,
     skipPhonePrompt,
+    userAccess: effectiveUserAccess,
+    userAccessLoading: effectiveUserAccessLoading,
+    refreshUserAccess,
   }
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

@@ -34,7 +34,10 @@ export default function Navbar({
   onOpenCarAlert,
   onOpenAgentChat,
   isAdmin = false,
+  staffRole = null,
 }) {
+  const portalShortLabel = staffRole === 'employee' ? 'Staff' : 'Admin'
+  const portalFullLabel = staffRole === 'employee' ? 'Staff Console' : 'Admin Console'
   const { user, requireAuth, logout } = useAuth()
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [selectedCity, setSelectedCity] = useState('Tiruppur')
@@ -266,7 +269,7 @@ export default function Navbar({
                               className="w-full text-left px-3 py-2 text-xs rounded-xl hover:bg-slate-50 text-slate-900 font-semibold flex items-center gap-2 transition"
                             >
                               <ShieldCheck className="w-3.5 h-3.5 text-slate-900" />
-                              <span>Admin Console</span>
+                              <span>{portalFullLabel}</span>
                             </button>
                           )}
                         </div>
@@ -325,10 +328,10 @@ export default function Navbar({
               <button
                 onClick={() => onNavigate('admin')}
                 className="inline-flex items-center gap-1.5 px-3 py-2.5 rounded-xl bg-brand hover:bg-brand-hover text-white font-semibold text-xs transition active:scale-95 shadow-2xs whitespace-nowrap"
-                title="Admin Console"
+                title={portalFullLabel}
               >
                 <ShieldCheck className="w-3.5 h-3.5 text-slate-300" />
-                <span className="hidden sm:inline">Admin</span>
+                <span className="hidden sm:inline">{portalShortLabel}</span>
               </button>
             )}
 
@@ -532,7 +535,7 @@ export default function Navbar({
                       className="w-full text-left px-3 py-2.5 rounded-xl hover:bg-slate-50 transition flex items-center gap-2.5 text-slate-900 font-semibold border-t border-slate-100 mt-1 pt-3"
                     >
                       <ShieldCheck className="w-4 h-4 text-slate-900" />
-                      <span>Admin Console</span>
+                      <span>{portalFullLabel}</span>
                     </button>
                   )}
                 </div>

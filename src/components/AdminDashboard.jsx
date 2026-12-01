@@ -37,6 +37,8 @@ import {
 } from '../data/carStorage'
 import HeroPageEditor from './HeroPageEditor'
 import AdminAgentAnalyticsView from './AdminAgentAnalyticsView'
+import TeamAccessView from './TeamAccessView'
+import { canStaffAccessTab, getDefaultTabForStaff } from '../lib/adminAuth'
 import {
   checkSupabaseHealth,
   fetchCarsFromSupabase,
@@ -147,35 +149,57 @@ const LISTING_STATUS_OPTIONS = [
   },
 ]
 
-export default function AdminDashboard({ onLogout, onReturnToStore }) {
+export default function AdminDashboard({ onLogout, onReturnToStore, staffUser = null }) {
+  const isSuperAdmin = staffUser?.role === 'admin'
+  const canAccessTab = (tabId) => canStaffAccessTab(staffUser, tabId)
+
   // Theme state: 'light' | 'dark'
   const [theme, setTheme] = useState(() => {
     const params = new URLSearchParams(window.location.search)
     return params.get('theme') || localStorage.getItem('metis_theme') || 'light'
   })
 
-  // Navigation tab: 'dashboard' | 'inventory' | 'add-car' | 'bookings' | 'sell-requests' | 'leads' | 'analytics' | 'settings'
-  const [activeTab, setActiveTab] = useState(() => {
+  // Navigation tab: 'dashboard' | 'inventory' | 'add-car' | 'bookings' | 'sell-requests' | 'leads' | 'analytics' | 'hero' | 'settings' | 'team'
+  const [selectedTab, setSelectedTab] = useState(() => {
     const params = new URLSearchParams(window.location.search)
     const tabParam = params.get('tab')
-    if (tabParam) return tabParam
+    if (tabParam && canStaffAccessTab(staffUser, tabParam)) return tabParam
     const hash = window.location.hash.replace('#', '')
-    if (hash === 'admin-add-car' || hash === 'add-car') return 'add-car'
-    return 'dashboard'
+    if ((hash === 'admin-add-car' || hash === 'add-car') && canStaffAccessTab(staffUser, 'add-car')) {
+      return 'add-car'
+    }
+    return getDefaultTabForStaff(staffUser)
   })
+
+  const activeTab =
+    selectedTab && canStaffAccessTab(staffUser, selectedTab)
+      ? selectedTab
+      : getDefaultTabForStaff(staffUser)
+
+  const setActiveTab = (nextTab) => {
+    if (!nextTab) {
+      setSelectedTab(null)
+      return
+    }
+    if (canStaffAccessTab(staffUser, nextTab)) {
+      setSelectedTab(nextTab)
+      return
+    }
+    setSelectedTab(getDefaultTabForStaff(staffUser))
+  }
 
   // Hash listener for direct sub-route navigation
   useEffect(() => {
     const handleHashChange = () => {
       const hash = window.location.hash.replace('#', '')
-      if (hash === 'admin-add-car' || hash === 'add-car') {
+      if ((hash === 'admin-add-car' || hash === 'add-car') && canStaffAccessTab(staffUser, 'add-car')) {
         setEditingDraft(null)
-        setActiveTab('add-car')
+        setSelectedTab('add-car')
       }
     }
     window.addEventListener('hashchange', handleHashChange)
     return () => window.removeEventListener('hashchange', handleHashChange)
-  }, [])
+  }, [staffUser])
 
   // Sidebar responsive state
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
@@ -819,8 +843,8 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
       })
     })
 
-    return results
-  }, [searchQuery, cars, testDrives, sellRequests])
+    return results.filter((res) => canAccessTab(res.tab))
+  }, [searchQuery, cars, testDrives, sellRequests, staffUser])
 
   const editCarId = useMemo(() => {
     const params = new URLSearchParams(window.location.search)
@@ -1247,6 +1271,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                 </button>
 
                 {/* Notifications Dropdown: Pending Test Drives & Leads */}
+                {(canAccessTab('bookings') || canAccessTab('sell-requests')) && (
                 <div className="position-relative me-2">
                   <button
                     className="btn btn-sm btn-outline-secondary position-relative d-flex align-items-center justify-content-center"
@@ -1255,9 +1280,9 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     style={{ width: '32px', height: '32px' }}
                   >
                     <i className="bi bi-bell" style={{ fontSize: '0.95rem' }}></i>
-                    {(kpis.pendingTestDrives > 0 || kpis.pendingSellRequests > 0) && (
+                    {((canAccessTab('bookings') ? kpis.pendingTestDrives : 0) + (canAccessTab('sell-requests') ? kpis.pendingSellRequests : 0) > 0) && (
                       <span className="position-absolute top-0 start-100 translate-middle badge rounded-pill bg-danger" style={{ fontSize: '9px', padding: '0.25em 0.4em' }}>
-                        {kpis.pendingTestDrives + kpis.pendingSellRequests}
+                        {(canAccessTab('bookings') ? kpis.pendingTestDrives : 0) + (canAccessTab('sell-requests') ? kpis.pendingSellRequests : 0)}
                       </span>
                     )}
                   </button>
@@ -1270,11 +1295,11 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                       <div className="p-3 border-bottom d-flex justify-content-between align-items-center bg-light">
                         <span className="fw-bold small">Dealership Alerts</span>
                         <span className="badge bg-primary rounded-pill small">
-                          {kpis.pendingTestDrives + kpis.pendingSellRequests} Pending
+                          {(canAccessTab('bookings') ? kpis.pendingTestDrives : 0) + (canAccessTab('sell-requests') ? kpis.pendingSellRequests : 0)} Pending
                         </span>
                       </div>
                       <div className="list-group list-group-flush" style={{ maxHeight: '280px', overflowY: 'auto' }}>
-                        {kpis.pendingTestDrives > 0 ? (
+                        {canAccessTab('bookings') && kpis.pendingTestDrives > 0 ? (
                           <button
                             type="button"
                             className="list-group-item list-group-item-action p-2.5 small"
@@ -1290,7 +1315,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                           </button>
                         ) : null}
 
-                        {kpis.pendingSellRequests > 0 ? (
+                        {canAccessTab('sell-requests') && kpis.pendingSellRequests > 0 ? (
                           <button
                             type="button"
                             className="list-group-item list-group-item-action p-2.5 small"
@@ -1306,28 +1331,31 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                           </button>
                         ) : null}
 
-                        {testDrives.slice(0, 2).map((td) => (
+                        {canAccessTab('bookings') && testDrives.slice(0, 2).map((td) => (
                           <div key={td.id} className="list-group-item p-2.5 small text-muted">
                             <div className="fw-medium text-dark">{td.customerName} &bull; {td.carTitle}</div>
                             <div style={{ fontSize: '11px' }}>{td.slot} &bull; {td.locationType === 'home' ? 'Doorstep' : 'Showroom Hub'}</div>
                           </div>
                         ))}
                       </div>
-                      <div className="p-2 border-top text-center bg-light">
-                        <button
-                          type="button"
-                          className="btn btn-link btn-sm text-decoration-none py-0"
-                          onClick={() => {
-                            setActiveTab('bookings')
-                            setNotificationsOpen(false)
-                          }}
-                        >
-                          View All Bookings &rarr;
-                        </button>
-                      </div>
+                      {canAccessTab('bookings') && (
+                        <div className="p-2 border-top text-center bg-light">
+                          <button
+                            type="button"
+                            className="btn btn-link btn-sm text-decoration-none py-0"
+                            onClick={() => {
+                              setActiveTab('bookings')
+                              setNotificationsOpen(false)
+                            }}
+                          >
+                            View All Bookings &rarr;
+                          </button>
+                        </div>
+                      )}
                     </div>
                   )}
                 </div>
+                )}
 
                 {/* User Dropdown */}
                 <div className="position-relative">
@@ -1337,17 +1365,29 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     onClick={() => setUserDropdownOpen(!userDropdownOpen)}
                   >
                     <div className="bg-dark text-white rounded-circle d-flex align-items-center justify-content-center fw-bold" style={{ width: '32px', height: '32px', fontSize: '11px' }}>
-                      AD
+                      {(staffUser?.fullName || staffUser?.email || (isSuperAdmin ? 'AD' : 'EM')).slice(0, 2).toUpperCase()}
                     </div>
                   </button>
 
                   {userDropdownOpen && (
                     <div
                       className="dropdown-menu dropdown-menu-end show position-absolute shadow-lg border mt-2 end-0 p-2"
-                      style={{ minWidth: '220px', maxWidth: 'calc(100vw - 24px)', zIndex: 1050 }}
+                      style={{ minWidth: '230px', maxWidth: 'calc(100vw - 24px)', zIndex: 1050 }}
                     >
                       <div className="px-2 py-1.5 border-bottom mb-1">
-                        <div className="fw-bold small">Admin</div>
+                        <div className="d-flex align-items-center justify-content-between gap-2">
+                          <span className="fw-bold small text-truncate">
+                            {staffUser?.fullName || (isSuperAdmin ? 'Admin' : 'Employee')}
+                          </span>
+                          <span className={`badge ${isSuperAdmin ? 'bg-dark' : 'bg-primary'}`} style={{ fontSize: '10px' }}>
+                            {isSuperAdmin ? 'Admin' : 'Employee'}
+                          </span>
+                        </div>
+                        {staffUser?.email && (
+                          <div className="text-muted text-truncate" style={{ fontSize: '11px' }}>
+                            {staffUser.email}
+                          </div>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -1360,17 +1400,32 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                         <i className="bi bi-shop text-primary"></i>
                         <span>Return to Storefront</span>
                       </button>
-                      <button
-                        type="button"
-                        className="dropdown-item small rounded py-1.5 d-flex align-items-center gap-2"
-                        onClick={() => {
-                          setUserDropdownOpen(false)
-                          setActiveTab('settings')
-                        }}
-                      >
-                        <i className="bi bi-gear text-secondary"></i>
-                        <span>Dealership Settings</span>
-                      </button>
+                      {isSuperAdmin && (
+                        <button
+                          type="button"
+                          className="dropdown-item small rounded py-1.5 d-flex align-items-center gap-2"
+                          onClick={() => {
+                            setUserDropdownOpen(false)
+                            setActiveTab('team')
+                          }}
+                        >
+                          <i className="bi bi-people text-primary"></i>
+                          <span>Team &amp; Access</span>
+                        </button>
+                      )}
+                      {canAccessTab('settings') && (
+                        <button
+                          type="button"
+                          className="dropdown-item small rounded py-1.5 d-flex align-items-center gap-2"
+                          onClick={() => {
+                            setUserDropdownOpen(false)
+                            setActiveTab('settings')
+                          }}
+                        >
+                          <i className="bi bi-gear text-secondary"></i>
+                          <span>Dealership Settings</span>
+                        </button>
+                      )}
                       <button
                         type="button"
                         className="dropdown-item small rounded py-1.5 d-flex align-items-center gap-2 d-md-none"
@@ -1392,7 +1447,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                         }}
                       >
                         <i className="bi bi-box-arrow-right"></i>
-                        <span>Sign Out of Admin</span>
+                        <span>Sign Out</span>
                       </button>
                     </div>
                   )}
@@ -1416,6 +1471,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             <nav className="sidebar-nav flex-grow-1 p-2 overflow-y-auto">
               <ul className="nav nav-pills flex-column gap-1">
                 {/* 1. Dashboard Overview */}
+                {canAccessTab('dashboard') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1429,8 +1485,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     <span>Overview</span>
                   </button>
                 </li>
+                )}
 
                 {/* 2. Cars Inventory */}
+                {canAccessTab('inventory') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1449,8 +1507,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     </span>
                   </button>
                 </li>
+                )}
 
                 {/* 2b. Add Vehicle (Dedicated Page) */}
+                {canAccessTab('add-car') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1470,8 +1530,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     </span>
                   </button>
                 </li>
+                )}
 
                 {/* 2c. Drafts Folder */}
+                {canAccessTab('drafts') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1496,8 +1558,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     )}
                   </button>
                 </li>
+                )}
 
                 {/* 3. Test Drive Bookings */}
+                {canAccessTab('bookings') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1522,8 +1586,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     )}
                   </button>
                 </li>
+                )}
 
                 {/* 4. Sell Car Requests */}
+                {canAccessTab('sell-requests') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1548,8 +1614,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     )}
                   </button>
                 </li>
+                )}
 
                 {/* 5. Customer Leads */}
+                {canAccessTab('leads') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1568,8 +1636,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     </span>
                   </button>
                 </li>
+                )}
 
                 {/* 5b. Car Reminders */}
+                {canAccessTab('reminders') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1594,8 +1664,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     )}
                   </button>
                 </li>
+                )}
 
                 {/* 6. Analytics */}
+                {canAccessTab('analytics') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1609,30 +1681,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     <span>Analytics</span>
                   </button>
                 </li>
-
-                {/* 6b. AI Agent Cost & Usage Analytics (Temporarily commented out) */}
-                {/*
-                <li className="nav-item">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('agent-cost')
-                      setMobileSidebarOpen(false)
-                    }}
-                    className={`nav-link w-100 text-start border-0 d-flex align-items-center justify-content-between ${activeTab === 'agent-cost' ? 'active' : ''}`}
-                  >
-                    <div className="d-flex align-items-center">
-                      <i className="bi bi-robot me-2 text-danger"></i>
-                      <span>AI Agent & Costs</span>
-                    </div>
-                    <span className="badge rounded-pill bg-danger-subtle text-danger" style={{ fontSize: '0.65rem' }}>
-                      LIVE
-                    </span>
-                  </button>
-                </li>
-                */}
+                )}
 
                 {/* 6c. Site Content (Hero, Locations, FAQs, Legal) */}
+                {canAccessTab('hero') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1646,8 +1698,10 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     <span>Site Content</span>
                   </button>
                 </li>
+                )}
 
                 {/* 7. Settings */}
+                {canAccessTab('settings') && (
                 <li className="nav-item">
                   <button
                     type="button"
@@ -1661,6 +1715,29 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     <span>Settings</span>
                   </button>
                 </li>
+                )}
+
+                {/* 8. Team & Access (Admin Only) */}
+                {isSuperAdmin && (
+                <li className="nav-item mt-2 pt-2 border-top">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveTab('team')
+                      setMobileSidebarOpen(false)
+                    }}
+                    className={`nav-link w-100 text-start border-0 d-flex align-items-center justify-content-between ${activeTab === 'team' ? 'active' : ''}`}
+                  >
+                    <div className="d-flex align-items-center">
+                      <i className="bi bi-people me-2"></i>
+                      <span>Team &amp; Access</span>
+                    </div>
+                    <span className={`badge rounded-pill ${activeTab === 'team' ? 'bg-white text-dark' : 'bg-dark-subtle text-dark'}`} style={{ fontSize: '10px' }}>
+                      Admin
+                    </span>
+                  </button>
+                </li>
+                )}
               </ul>
             </nav>
 
@@ -1703,10 +1780,33 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
         <main id="main-content" className="admin-main">
           <div className="container-fluid p-3 p-lg-4">
 
+            {/* Empty State when employee has no tabs assigned */}
+            {!activeTab && (
+              <div className="card border-0 shadow-sm rounded-4 p-5 text-center my-4">
+                <div className="mb-3">
+                  <div className="rounded-circle bg-light d-inline-flex align-items-center justify-content-center" style={{ width: '64px', height: '64px' }}>
+                    <i className="bi bi-shield-lock fs-2 text-secondary"></i>
+                  </div>
+                </div>
+                <h4 className="fw-bold mb-2">No Dashboard Tabs Assigned</h4>
+                <p className="text-muted small mx-auto mb-4" style={{ maxWidth: '420px' }}>
+                  Your employee account is active, but an administrator has not granted you access to any tabs yet. Ask your admin to assign your dashboard tabs under <strong>Team &amp; Access</strong>.
+                </p>
+                <div className="d-flex justify-content-center gap-2">
+                  <button type="button" onClick={onReturnToStore} className="btn btn-outline-secondary btn-sm">
+                    Return to Storefront
+                  </button>
+                  <button type="button" onClick={onLogout} className="btn btn-outline-danger btn-sm">
+                    Sign Out
+                  </button>
+                </div>
+              </div>
+            )}
+
             {/* ==========================================================
                 TAB 1: OVERVIEW DASHBOARD
             ========================================================== */}
-            {activeTab === 'dashboard' && (
+            {activeTab === 'dashboard' && canAccessTab('dashboard') && (
               <>
                 {/* Header Row */}
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-3">
@@ -1715,6 +1815,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                     <p className="sales-overview-sub">{salesRange.label}</p>
                   </div>
                   <div className="d-flex gap-2 w-100 w-md-auto">
+                    {canAccessTab('add-car') && (
                     <button
                       type="button"
                       className="btn btn-primary d-flex align-items-center justify-content-center gap-1.5 flex-grow-1 flex-md-grow-0"
@@ -1726,6 +1827,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                       <i className="bi bi-plus-lg"></i>
                       <span>Add Vehicle</span>
                     </button>
+                    )}
                     <button
                       type="button"
                       className="btn btn-outline-secondary d-flex align-items-center"
@@ -1949,7 +2051,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB 2: CARS INVENTORY MANAGEMENT
             ========================================================== */}
-            {activeTab === 'inventory' && (
+            {activeTab === 'inventory' && canAccessTab('inventory') && (
               <>
                 {/* Header */}
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
@@ -1996,6 +2098,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                       <i className="bi bi-arrow-counterclockwise"></i>
                       <span>Reset</span>
                     </button>
+                    {canAccessTab('add-car') && (
                     <button
                       type="button"
                       className="btn btn-primary btn-sm d-flex align-items-center gap-1.5 shadow-sm"
@@ -2007,6 +2110,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                       <i className="bi bi-plus-lg"></i>
                       <span>Add Car</span>
                     </button>
+                    )}
                   </div>
                 </div>
 
@@ -2693,7 +2797,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB: ADD NEW VEHICLE (DEDICATED FRESH PAGE)
             ========================================================== */}
-            {activeTab === 'add-car' && (
+            {activeTab === 'add-car' && canAccessTab('add-car') && (
               <AddVehicleScreen
                 key={editingDraft ? editingDraft.id : 'fresh-new-car'}
                 initialDraft={editingDraft}
@@ -2713,7 +2817,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
               />
             )}
 
-            {activeTab === 'edit-car' && (
+            {activeTab === 'edit-car' && canAccessTab('edit-car') && (
               editingVehicleStatus === 'loading' || (editCarId && !editingVehicle && editingVehicleStatus !== 'missing') ? (
                 <div className="bg-white border rounded-3 p-5 text-center text-secondary">
                   Loading vehicle details...
@@ -2756,7 +2860,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB: DRAFTS FOLDER (SAVED UNPUBLISHED VEHICLES)
             ========================================================== */}
-            {activeTab === 'drafts' && (
+            {activeTab === 'drafts' && canAccessTab('drafts') && (
               <div className="drafts-folder-view">
                 <div className="bg-white border-bottom shadow-2xs py-3 px-4 mb-4 rounded-3 d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
                   <div>
@@ -2933,7 +3037,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB 3: TEST DRIVE APPOINTMENTS
             ========================================================== */}
-            {activeTab === 'bookings' && (
+            {activeTab === 'bookings' && canAccessTab('bookings') && (
               <>
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
                   <div>
@@ -3056,7 +3160,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB 4: SELL REQUESTS
             ========================================================== */}
-            {activeTab === 'sell-requests' && (
+            {activeTab === 'sell-requests' && canAccessTab('sell-requests') && (
               <>
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
                   <div>
@@ -3325,7 +3429,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB 5: CUSTOMER LEADS
             ========================================================== */}
-            {activeTab === 'leads' && (
+            {activeTab === 'leads' && canAccessTab('leads') && (
               <>
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
                   <div>
@@ -3369,7 +3473,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB 5B: CAR REMINDERS & BUYER STOCK ALERTS
             ========================================================== */}
-            {activeTab === 'reminders' && (
+            {activeTab === 'reminders' && canAccessTab('reminders') && (
               <AdminRemindersView
                 cars={cars}
                 showToast={showToast}
@@ -3379,7 +3483,7 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB 6: ANALYTICS (USER SEARCH, FILTERS, SORTS & AI ANALYSIS)
             ========================================================== */}
-            {activeTab === 'analytics' && (
+            {activeTab === 'analytics' && canAccessTab('analytics') && (
               <>
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
                   <div>
@@ -3825,11 +3929,11 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
             {/* ==========================================================
                 TAB 7: HERO PAGE & SETTINGS
             ========================================================== */}
-            {activeTab === 'hero' && (
+            {activeTab === 'hero' && canAccessTab('hero') && (
               <HeroPageEditor cars={cars} onToggleHero={handleToggleHero} />
             )}
 
-            {activeTab === 'settings' && (
+            {activeTab === 'settings' && canAccessTab('settings') && (
               <>
                 <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3 mb-4">
                   <div>
@@ -3964,6 +4068,16 @@ export default function AdminDashboard({ onLogout, onReturnToStore }) {
                   </div>
                 </div>
               </>
+            )}
+
+            {/* ==========================================================
+                TAB 8: TEAM & ROLE-BASED ACCESS (ADMIN ONLY)
+            ========================================================== */}
+            {activeTab === 'team' && isSuperAdmin && (
+              <TeamAccessView
+                staffUser={staffUser}
+                showToast={showToast}
+              />
             )}
 
           </div>
