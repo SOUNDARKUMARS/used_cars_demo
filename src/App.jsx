@@ -440,16 +440,26 @@ export default function App() {
           showToast(isRemoving ? 'Removed from Wishlist' : 'Added to Wishlist')
 
           // Record analytics event and sync with database
+          const sync = isRemoving
+            ? removeSavedCarFromSupabase(userId, carId)
+            : addSavedCarToSupabase(userId, carId)
           if (isRemoving) {
             trackWishlist('remove', targetCar, { screen: currentScreen })
-            removeSavedCarFromSupabase(userId, carId)
           } else {
             trackWishlist('add', targetCar, { screen: currentScreen })
-            addSavedCarToSupabase(userId, carId)
           }
+          Promise.resolve(sync).finally(() => {
+            window.dispatchEvent(new CustomEvent('nova_wishlist_updated', { detail: { refresh: true } }))
+          })
 
           return next
         })
+
+        window.dispatchEvent(
+          new CustomEvent('nova_wishlist_updated', {
+            detail: { carId: String(carId), added: !wishlist.includes(carId) },
+          })
+        )
       },
       {
         title: 'Sign in to Save to Wishlist',

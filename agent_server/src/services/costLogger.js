@@ -5,6 +5,14 @@ import { checkAndCompactSession } from './compactionService.js';
 // Exchange rate USD -> INR (configurable)
 export const USD_TO_INR_RATE = 86.50;
 
+const PLACEHOLDER_CUSTOMER_NAMES = new Set(['Instagram Customer', 'WhatsApp Customer']);
+
+function resolvedCustomerName(existingName, incomingName) {
+  const existing = existingName && !PLACEHOLDER_CUSTOMER_NAMES.has(existingName) ? existingName : null;
+  const incoming = incomingName && !PLACEHOLDER_CUSTOMER_NAMES.has(incomingName) ? incomingName : null;
+  return incoming || existing || incomingName || existingName || null;
+}
+
 /**
  * Calculates token cost in USD and INR for a given model.
  */
@@ -157,18 +165,13 @@ export async function logAgentInteraction({
     const newOutputTokens = (existingSession?.total_output_tokens || 0) + outputTokens;
     const newTotalTokens = (existingSession?.total_tokens || 0) + totalTokens;
 
-    const existingName =
-      existingSession?.customer_name && existingSession.customer_name !== 'Instagram Customer'
-        ? existingSession.customer_name
-        : null;
-    const incomingName =
-      customerName && customerName !== 'Instagram Customer' ? customerName : null;
+    const customerDisplayName = resolvedCustomerName(existingSession?.customer_name, customerName);
 
     const convRecord = {
       id: sessionId,
       channel,
       status: 'active',
-      customer_name: incomingName || existingName || customerName || existingSession?.customer_name || null,
+      customer_name: customerDisplayName,
       total_messages: newTotalMessages,
       total_cost_usd: newCostUsd,
       total_cost_inr: newCostInr,
@@ -266,12 +269,7 @@ export async function logPausedIncomingMessage({
       .eq('id', sessionId)
       .maybeSingle();
 
-    const existingName =
-      existingSession?.customer_name && existingSession.customer_name !== 'Instagram Customer'
-        ? existingSession.customer_name
-        : null;
-    const incomingName =
-      customerName && customerName !== 'Instagram Customer' ? customerName : null;
+    const customerDisplayName = resolvedCustomerName(existingSession?.customer_name, customerName);
 
     await safeWriteWithOptionalColumns(
       'agent_conversations',
@@ -280,7 +278,7 @@ export async function logPausedIncomingMessage({
         id: sessionId,
         channel,
         status: 'active',
-        customer_name: incomingName || existingName || customerName || existingSession?.customer_name || null,
+        customer_name: customerDisplayName,
         total_messages: (existingSession?.total_messages || 0) + 1,
         last_message: userPrompt ? userPrompt.slice(0, 200) : '',
         last_message_at: new Date().toISOString(),

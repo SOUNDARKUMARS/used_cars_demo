@@ -7,6 +7,8 @@ import {
   triggerAgentCompaction,
   fetchInstagramStatus,
   simulateInstagramMessage,
+  fetchWhatsAppStatus,
+  simulateWhatsAppMessage,
   AGENT_SQL_SETUP_SCRIPT
 } from '../lib/agentApi.js';
 import { supabase } from '../lib/supabase.js';
@@ -34,6 +36,12 @@ export default function AdminAgentAnalyticsView() {
   const [simResult, setSimResult] = useState(null);
   const [copiedWebhook, setCopiedWebhook] = useState(false);
   const [showIgSimulator, setShowIgSimulator] = useState(false);
+  const [whatsappStatus, setWhatsappStatus] = useState(null);
+  const [waSimPrompt, setWaSimPrompt] = useState('Show me automatic hatchbacks in Tiruppur');
+  const [isWaSimulating, setIsWaSimulating] = useState(false);
+  const [waSimResult, setWaSimResult] = useState(null);
+  const [copiedWaWebhook, setCopiedWaWebhook] = useState(false);
+  const [showWaSimulator, setShowWaSimulator] = useState(false);
 
   // Load data on mount
   useEffect(() => {
@@ -43,15 +51,19 @@ export default function AdminAgentAnalyticsView() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [sumRes, msgRes, summariesRes, igRes] = await Promise.all([
+      const [sumRes, msgRes, summariesRes, igRes, waRes] = await Promise.all([
         fetchAgentAnalyticsSummary(),
         fetchAgentAnalyticsMessages(200),
         fetchAgentAnalyticsSummaries(),
-        fetchInstagramStatus()
+        fetchInstagramStatus(),
+        fetchWhatsAppStatus()
       ]);
 
       if (igRes) {
         setInstagramStatus(igRes);
+      }
+      if (waRes) {
+        setWhatsappStatus(waRes);
       }
 
       if (sumRes) {
@@ -105,6 +117,20 @@ export default function AdminAgentAnalyticsView() {
     navigator.clipboard.writeText(AGENT_SQL_SETUP_SCRIPT);
     setCopySuccess(true);
     setTimeout(() => setCopySuccess(false), 2500);
+  };
+
+  const handleRunWhatsAppSimulation = async () => {
+    if (!waSimPrompt.trim() || isWaSimulating) return;
+    setIsWaSimulating(true);
+    setWaSimResult(null);
+    try {
+      const res = await simulateWhatsAppMessage(waSimPrompt.trim());
+      setWaSimResult(res);
+    } catch (err) {
+      setWaSimResult({ success: false, error: err.message });
+    } finally {
+      setIsWaSimulating(false);
+    }
   };
 
   const handleRunSimulation = async () => {
@@ -562,6 +588,149 @@ export default function AdminAgentAnalyticsView() {
                   }}
                 >
                   {simResult.formattedInstagramReply || simResult.error}
+                </pre>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div className="card border rounded-3 p-3 mb-3 shadow-xs bg-white">
+        <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center gap-3">
+          <div className="d-flex align-items-center gap-3">
+            <div
+              className="d-flex align-items-center justify-content-center rounded-3 text-white shadow-xs"
+              style={{
+                width: '42px',
+                height: '42px',
+                background: 'linear-gradient(160deg, #2a2a2a 0%, #6e6e6e 100%)'
+              }}
+            >
+              <i className="bi bi-whatsapp fs-4"></i>
+            </div>
+            <div>
+              <div className="d-flex align-items-center gap-2">
+                <h6 className="mb-0 fw-bold">WhatsApp Vehicle Specialist</h6>
+                {whatsappStatus?.connected ? (
+                  <span className="badge bg-success-subtle text-success border border-success-subtle small">
+                    <i className="bi bi-check-circle-fill me-1"></i> Connected
+                  </span>
+                ) : (
+                  <span className="badge bg-secondary-subtle text-secondary border border-secondary-subtle small">
+                    <i className="bi bi-exclamation-triangle-fill me-1"></i>
+                    {whatsappStatus?.tokenConfigured ? 'Phone Number ID Missing' : 'Token Not Set'}
+                  </span>
+                )}
+              </div>
+              <p className="text-muted small mb-0 mt-0.5">
+                Answers WhatsApp chats with live inventory, pricing, and test drive details.
+              </p>
+            </div>
+          </div>
+
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowWaSimulator(!showWaSimulator)}
+              className="btn btn-sm btn-outline-dark d-inline-flex align-items-center gap-1.5"
+            >
+              <i className="bi bi-play-circle"></i>
+              <span>{showWaSimulator ? 'Hide Test Simulator' : 'Test WhatsApp Bot'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 pt-3 border-top row g-2 align-items-center">
+          <div className="col-12 col-md-6">
+            <div className="p-2 bg-light rounded-2 border">
+              <span className="text-muted text-uppercase" style={{ fontSize: '10px', letterSpacing: '0.5px' }}>
+                Meta Webhook Callback URL
+              </span>
+              <div className="d-flex align-items-center justify-content-between mt-0.5">
+                <code className="text-dark small text-truncate pe-2">
+                  {window.location.origin}/api/v1/whatsapp/webhook
+                </code>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard.writeText(`${window.location.origin}/api/v1/whatsapp/webhook`);
+                    setCopiedWaWebhook(true);
+                    setTimeout(() => setCopiedWaWebhook(false), 2000);
+                  }}
+                  className="btn btn-link p-0 text-decoration-none text-dark small shrink-0"
+                >
+                  <i className={`bi ${copiedWaWebhook ? 'bi-check-lg' : 'bi-clipboard'}`}></i>
+                  <span className="ms-1">{copiedWaWebhook ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="col-12 col-md-6">
+            <div className="p-2 bg-light rounded-2 border">
+              <span className="text-muted text-uppercase" style={{ fontSize: '10px', letterSpacing: '0.5px' }}>
+                Verify Token and Meta Field
+              </span>
+              <div className="d-flex align-items-center justify-content-between mt-0.5">
+                <code className="text-dark small">
+                  {whatsappStatus?.verifyToken || 'harsha_wa_verify_token_2026'} (field: messages)
+                </code>
+                <span className="badge bg-secondary-subtle text-secondary small">Graph API v21.0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {showWaSimulator && (
+          <div className="mt-3 p-3 bg-light rounded-3 border">
+            <h6 className="fw-bold small mb-2 d-flex align-items-center gap-1.5">
+              <i className="bi bi-chat-dots-fill"></i>
+              <span>Simulate Customer WhatsApp Message</span>
+            </h6>
+            <div className="input-group input-group-sm mb-2">
+              <input
+                type="text"
+                className="form-control"
+                placeholder="Type a sample message as a WhatsApp customer..."
+                value={waSimPrompt}
+                onChange={(e) => setWaSimPrompt(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleRunWhatsAppSimulation()}
+              />
+              <button
+                type="button"
+                onClick={handleRunWhatsAppSimulation}
+                disabled={isWaSimulating || !waSimPrompt.trim()}
+                className="btn btn-dark d-inline-flex align-items-center gap-1"
+              >
+                {isWaSimulating ? (
+                  <>
+                    <span className="spinner-border spinner-border-sm"></span>
+                    <span>Querying DB...</span>
+                  </>
+                ) : (
+                  <>
+                    <i className="bi bi-send-fill"></i>
+                    <span>Send Query</span>
+                  </>
+                )}
+              </button>
+            </div>
+
+            {waSimResult && (
+              <div className="p-2.5 bg-white rounded-2 border mt-2">
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <span className="badge bg-secondary-subtle text-secondary small">WhatsApp reply</span>
+                  {waSimResult.matchedCarsCount > 0 && (
+                    <span className="badge bg-secondary-subtle text-dark small">
+                      {waSimResult.matchedCarsCount} Cars Matched
+                    </span>
+                  )}
+                </div>
+                <pre
+                  className="mb-0 text-dark small"
+                  style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit', lineHeight: '1.5' }}
+                >
+                  {waSimResult.formattedWhatsAppReply || waSimResult.error}
                 </pre>
               </div>
             )}

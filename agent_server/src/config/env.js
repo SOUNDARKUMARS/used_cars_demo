@@ -49,7 +49,17 @@ const envSchema = z.object({
   OPENAI_API_KEY: z.string().optional().default(process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY || ''),
   INSTAGRAM_PAGE_ACCESS_TOKEN: z.string().optional().default(process.env.INSTAGRAM_PAGE_ACCESS_TOKEN || process.env.INSTAGRAM_USER_ACCESS_TOKEN || ''),
   INSTAGRAM_VERIFY_TOKEN: z.string().optional().default(process.env.INSTAGRAM_VERIFY_TOKEN || 'harsha_ig_verify_token_2026'),
-  INSTAGRAM_APP_SECRET: z.string().optional().default(process.env.INSTAGRAM_APP_SECRET || '')
+  INSTAGRAM_APP_SECRET: z.string().optional().default(process.env.INSTAGRAM_APP_SECRET || ''),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional().default(process.env.WHATSAPP_ACCESS_TOKEN || ''),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional().default(process.env.WHATSAPP_PHONE_NUMBER_ID || ''),
+  WHATSAPP_VERIFY_TOKEN: z.string().optional().default(process.env.WHATSAPP_VERIFY_TOKEN || 'harsha_wa_verify_token_2026'),
+  WHATSAPP_APP_SECRET: z.string().optional().default(process.env.WHATSAPP_APP_SECRET || ''),
+  META_APP_ID: z.string().optional().default(process.env.META_APP_ID || ''),
+  META_APP_SECRET: z.string().optional().default(process.env.META_APP_SECRET || ''),
+  META_WEBHOOK_VERIFY_TOKEN: z.string().optional().default(process.env.META_WEBHOOK_VERIFY_TOKEN || ''),
+  TOKEN_ENCRYPTION_KEY: z.string().optional().default(process.env.TOKEN_ENCRYPTION_KEY || ''),
+  META_REDIRECT_URI: z.string().optional().default(process.env.META_REDIRECT_URI || ''),
+  META_HOSTED_SIGNUP_URL: z.string().optional().default(process.env.META_HOSTED_SIGNUP_URL || '')
 });
 
 const parsed = envSchema.safeParse({
@@ -74,7 +84,17 @@ const parsed = envSchema.safeParse({
   OPENAI_API_KEY: process.env.OPENAI_API_KEY || process.env.VITE_OPENAI_API_KEY,
   INSTAGRAM_PAGE_ACCESS_TOKEN: process.env.INSTAGRAM_PAGE_ACCESS_TOKEN || process.env.INSTAGRAM_USER_ACCESS_TOKEN,
   INSTAGRAM_VERIFY_TOKEN: process.env.INSTAGRAM_VERIFY_TOKEN,
-  INSTAGRAM_APP_SECRET: process.env.INSTAGRAM_APP_SECRET
+  INSTAGRAM_APP_SECRET: process.env.INSTAGRAM_APP_SECRET,
+  WHATSAPP_ACCESS_TOKEN: process.env.WHATSAPP_ACCESS_TOKEN,
+  WHATSAPP_PHONE_NUMBER_ID: process.env.WHATSAPP_PHONE_NUMBER_ID,
+  WHATSAPP_VERIFY_TOKEN: process.env.WHATSAPP_VERIFY_TOKEN,
+  WHATSAPP_APP_SECRET: process.env.WHATSAPP_APP_SECRET,
+  META_APP_ID: process.env.META_APP_ID,
+  META_APP_SECRET: process.env.META_APP_SECRET,
+  META_WEBHOOK_VERIFY_TOKEN: process.env.META_WEBHOOK_VERIFY_TOKEN,
+  TOKEN_ENCRYPTION_KEY: process.env.TOKEN_ENCRYPTION_KEY,
+  META_REDIRECT_URI: process.env.META_REDIRECT_URI,
+  META_HOSTED_SIGNUP_URL: process.env.META_HOSTED_SIGNUP_URL
 });
 
 if (!parsed.success) {

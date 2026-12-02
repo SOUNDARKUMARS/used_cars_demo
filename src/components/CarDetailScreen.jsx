@@ -38,6 +38,8 @@ import {
 } from 'lucide-react'
 import { renderFeatureIcon, getFeatureById } from '../data/featuresBank'
 import { formatINR, formatTenureLabel, resolveCarEmi } from '../data/carStorage'
+import CarInterestHint from './CarInterestHint'
+import useCarInterestCounts from '../hooks/useCarInterestCounts'
 import { trackCarView } from '../lib/analytics'
 import BrandLogo from './BrandLogo'
 import { BRAND_NAME } from '../config/brand'
@@ -149,6 +151,7 @@ export default function CarDetailScreen({
   wishlist = [],
   onToggleWishlist,
 }) {
+  const carInterest = useCarInterestCounts()
   const [readMore, setReadMore] = useState(false)
   const [copiedShare, setCopiedShare] = useState(false)
   const [isFullscreenOpen, setIsFullscreenOpen] = useState(false)
@@ -860,6 +863,7 @@ export default function CarDetailScreen({
                     {resolveCarEmi(car).label}
                   </p>
                 </div>
+                <CarInterestHint carId={car.id} interest={carInterest} />
               </div>
             </div>
 
@@ -1065,6 +1069,7 @@ export default function CarDetailScreen({
                   </p>
                   <span className="text-xs text-slate-500">Fixed Transparent Price</span>
                 </div>
+                <CarInterestHint carId={car?.id} interest={carInterest} />
               </div>
 
               <CarEmiOffer car={car} />

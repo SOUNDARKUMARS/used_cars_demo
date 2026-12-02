@@ -95,7 +95,10 @@ const tenantFrom = (request) =>
 
 const inferChannel = (row, sessionId = '') => {
   if (row?.channel) return row.channel;
-  return String(sessionId || row?.id || '').startsWith('ig_') ? 'instagram' : 'web';
+  const id = String(sessionId || row?.id || '');
+  if (id.startsWith('ig_')) return 'instagram';
+  if (id.startsWith('wa_')) return 'whatsapp';
+  return 'web';
 };
 
 const needsIgProfileLookup = (channel, sessionId, customerName) =>
@@ -326,7 +329,7 @@ export async function adminRoutes(fastify) {
     let totalCostUsd = 0;
     let totalCostInr = 0;
 
-    const dayBuckets = new Map(lastNDaysKeys(14).map((day) => [day, { day, instagram: 0, web: 0 }]));
+    const dayBuckets = new Map(lastNDaysKeys(14).map((day) => [day, { day, instagram: 0, whatsapp: 0, web: 0 }]));
 
     for (const m of msgs) {
       sessionsWithMessages.add(m.session_id);
@@ -349,6 +352,8 @@ export async function adminRoutes(fastify) {
           const ch = inferChannel(convById.get(m.session_id) || m, m.session_id);
           if (ch === 'instagram') {
             dayBuckets.get(dayKey).instagram += 1;
+          } else if (ch === 'whatsapp') {
+            dayBuckets.get(dayKey).whatsapp += 1;
           } else {
             dayBuckets.get(dayKey).web += 1;
           }

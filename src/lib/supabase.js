@@ -1127,6 +1127,32 @@ export async function fetchActivitiesFromSupabase() {
 // SAVED CARS / WISHLIST DATABASE METHODS
 // ==========================================
 
+async function fetchAllRows(table, columns) {
+  const pageSize = 1000
+  const rows = []
+  for (let from = 0; from < 20000; from += pageSize) {
+    const { data, error } = await supabase.from(table).select(columns).range(from, from + pageSize - 1)
+    if (error) throw error
+    const batch = data || []
+    rows.push(...batch)
+    if (batch.length < pageSize) break
+  }
+  return rows
+}
+
+// Car ids people saved, and test-drive rows (id, car, phone, status only).
+// Either list is null when that table could not be read.
+export async function fetchCarInterestRows() {
+  const [driveResult, saveResult] = await Promise.allSettled([
+    fetchAllRows('test_drive_bookings', 'id, car_id, phone, status'),
+    fetchAllRows('saved_cars', 'car_id'),
+  ])
+  return {
+    drives: driveResult.status === 'fulfilled' ? driveResult.value : null,
+    saves: saveResult.status === 'fulfilled' ? saveResult.value : null,
+  }
+}
+
 export async function fetchSavedCarsFromSupabase(userIdentifier) {
   if (!userIdentifier) return []
   try {

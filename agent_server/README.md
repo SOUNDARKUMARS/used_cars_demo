@@ -1,5 +1,6 @@
 cd /Users/admin/Desktop/websites/used_car/site/agent_server
 npm run dev
+server port 4001
 
 # Harsha Cars AI Agent Server
 
@@ -35,6 +36,8 @@ The `execute_read_only_sql` tool strictly enforces read-only access:
 - `POST /api/v1/agent/chat/stream` - Server-Sent Events (SSE) streaming (`agent:status`, `agent:sql`, `agent:cars`, `agent:text_delta`, `agent:done`).
 - `GET /api/v1/agent/cars` - Instant catalog retrieval.
 - `GET /api/v1/agent/messages/:sessionId` - Conversation history for a session.
+- `GET/POST /api/v1/instagram/webhook` - Instagram DM webhook (Meta verification + incoming messages).
+- `GET/POST /api/v1/whatsapp/webhook` - WhatsApp Cloud API webhook (Meta verification + incoming messages). Callback URL to register in Meta: `https://<host>:4001/api/v1/whatsapp/webhook`. Verify token: `WHATSAPP_VERIFY_TOKEN`. Subscribe to the `messages` field. Replies need `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID`.
 
 ## Running the Server
 

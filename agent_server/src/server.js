@@ -7,7 +7,10 @@ import healthRoutes from './routes/health.js';
 import chatRoutes from './routes/chat.js';
 import analyticsRoutes from './routes/analytics.js';
 import instagramWebhookRoutes from './routes/instagramWebhook.js';
+import whatsappWebhookRoutes from './routes/whatsappWebhook.js';
 import adminRoutes from './routes/admin.js';
+import metaOAuthRoutes from './routes/metaOAuth.js';
+import metaWebhookRoutes from './routes/metaWebhook.js';
 
 export async function buildApp(opts = {}) {
   const app = Fastify({
@@ -38,7 +41,10 @@ export async function buildApp(opts = {}) {
   await app.register(chatRoutes);
   await app.register(analyticsRoutes);
   await app.register(instagramWebhookRoutes);
+  await app.register(whatsappWebhookRoutes);
   await app.register(adminRoutes);
+  await app.register(metaOAuthRoutes);
+  await app.register(metaWebhookRoutes);
 
   // Welcome route
   app.get('/', async (request, reply) => {
@@ -55,6 +61,9 @@ export async function buildApp(opts = {}) {
         instagramStatus: 'GET /api/v1/instagram/status',
         instagramWebhook: 'GET/POST /api/v1/instagram/webhook',
         instagramSimulate: 'POST /api/v1/instagram/simulate',
+        whatsappStatus: 'GET /api/v1/whatsapp/status',
+        whatsappWebhook: 'GET/POST /api/v1/whatsapp/webhook',
+        whatsappSimulate: 'POST /api/v1/whatsapp/simulate',
         adminStats: 'GET /v1/admin/stats',
         adminSettings: 'GET/PUT /v1/admin/agent/settings',
         adminPreview: 'POST /v1/admin/agent/preview',

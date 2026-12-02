@@ -780,4 +780,84 @@ describe('Admin dashboard & Instagram agent integration', () => {
     });
     assert.equal(locked.statusCode, 429);
   });
+
+  test('WhatsApp webhook verifies with Meta and stores inbound texts while auto-reply is paused', async () => {
+    const challenge = 'wa_challenge_8841';
+    const ok = await app.inject({
+      method: 'GET',
+      url: `/api/v1/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=${encodeURIComponent(env.WHATSAPP_VERIFY_TOKEN)}&hub.challenge=${challenge}`
+    });
+    assert.equal(ok.statusCode, 200);
+    assert.equal(ok.body, challenge);
+
+    const denied = await app.inject({
+      method: 'GET',
+      url: '/api/v1/whatsapp/webhook?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=nope'
+    });
+    assert.equal(denied.statusCode, 403);
+
+    const statusBlocked = await app.inject({ method: 'GET', url: '/api/v1/whatsapp/status' });
+    assert.equal(statusBlocked.statusCode, 403);
+
+    const statusOk = await app.inject({
+      method: 'GET',
+      url: '/api/v1/whatsapp/status',
+      headers: { 'x-admin-key': env.ADMIN_API_KEY }
+    });
+    assert.equal(statusOk.statusCode, 200);
+    assert.equal(statusOk.json().webhookPath, '/api/v1/whatsapp/webhook');
+
+    await updateAgentSettings('tenant_esan', { auto_reply_enabled: false });
+    const beforeLlm = llmCalls.length;
+
+    const inbound = await app.inject({
+      method: 'POST',
+      url: '/api/v1/whatsapp/webhook',
+      payload: {
+        object: 'whatsapp_business_account',
+        entry: [
+          {
+            changes: [
+              {
+                field: 'messages',
+                value: {
+                  messaging_product: 'whatsapp',
+                  metadata: { phone_number_id: '123456789' },
+                  contacts: [{ profile: { name: 'Priya' }, wa_id: '919812345678' }],
+                  messages: [
+                    {
+                      from: '919812345678',
+                      id: 'wamid.test',
+                      type: 'text',
+                      text: { body: 'Any Swift under 6 lakhs?' }
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      }
+    });
+    assert.equal(inbound.statusCode, 200);
+    await new Promise((r) => setTimeout(r, 40));
+
+    assert.equal(llmCalls.length, beforeLlm);
+    const row = tables.agent_messages.find((m) => m.session_id === 'wa_919812345678');
+    assert.ok(row);
+    assert.equal(row.channel, 'whatsapp');
+    assert.equal(row.user_prompt, 'Any Swift under 6 lakhs?');
+    assert.equal(row.assistant_response, null);
+
+    const thread = await app.inject({
+      method: 'GET',
+      url: '/v1/admin/conversations/wa_919812345678',
+      headers: { 'x-admin-key': env.ADMIN_API_KEY }
+    });
+    assert.equal(thread.statusCode, 200);
+    assert.equal(thread.json().conversation.channel, 'whatsapp');
+    assert.equal(thread.json().conversation.customer_name, 'Priya');
+
+    await updateAgentSettings('tenant_esan', { auto_reply_enabled: true });
+  });
 });

@@ -53,6 +53,8 @@ import {
 import { emiBuyerLabel, getVehicleThumbnail } from '../data/carStorage'
 import { BRAND_MAPS_URL } from '../config/brand'
 import CarCardImageSpecs from './CarCardImageSpecs'
+import CarInterestHint from './CarInterestHint'
+import useCarInterestCounts from '../hooks/useCarInterestCounts'
 
 function carToHeroSlide(car) {
   const km = car.km || (car.kmNumeric ? `${Number(car.kmNumeric).toLocaleString('en-IN')} km` : '')
@@ -132,6 +134,7 @@ export default function HomeScreen({
   setFilters: propSetFilters,
   onOpenCarAlert,
 }) {
+  const carInterest = useCarInterestCounts()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedBodyType, setSelectedBodyType] = useState(null)
   const [selectedBrands, setSelectedBrands] = useState([])
@@ -1683,6 +1686,7 @@ export default function HomeScreen({
                     )}
                     <p className="shrink-0">{emiBuyerLabel(car)}</p>
                   </div>
+                  <CarInterestHint carId={car.id} interest={carInterest} compact={mobileCols === 2} />
                 </div>
 
                 {/* 2-col mobile primary button */}

@@ -366,8 +366,43 @@ export async function fetchInstagramStatus() {
 }
 
 /**
- * Simulate an incoming Instagram DM for admin testing
+ * Fetch WhatsApp Cloud API connection and webhook status
  */
+export async function fetchWhatsAppStatus() {
+  const baseUrl = getAgentApiUrl();
+  const rootApi = baseUrl.replace(/\/agent\/?$/, '');
+  try {
+    const res = await fetch(`${rootApi}/whatsapp/status`, {
+      headers: getAdminSessionHeaders()
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    console.warn('[agentApi] WhatsApp status error:', err.message);
+    return { success: false, connected: false, error: err.message };
+  }
+}
+
+/**
+ * Simulate an incoming WhatsApp message for admin testing
+ */
+export async function simulateWhatsAppMessage(prompt, senderId = '919999999999') {
+  const baseUrl = getAgentApiUrl();
+  const rootApi = baseUrl.replace(/\/agent\/?$/, '');
+  try {
+    const res = await fetch(`${rootApi}/whatsapp/simulate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...getAdminSessionHeaders() },
+      body: JSON.stringify({ prompt, senderId })
+    });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    console.warn('[agentApi] WhatsApp simulation error:', err.message);
+    return { success: false, error: err.message };
+  }
+}
+
 export async function simulateInstagramMessage(prompt, senderId = 'admin_tester') {
   const baseUrl = getAgentApiUrl();
   const rootApi = baseUrl.replace(/\/agent\/?$/, '');

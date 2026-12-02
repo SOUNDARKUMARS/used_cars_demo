@@ -17,6 +17,8 @@ import {
 import { trackSearch, trackFilter, trackSort } from '../lib/analytics'
 import { emiBuyerLabel } from '../data/carStorage'
 import CarCardImageSpecs from './CarCardImageSpecs'
+import CarInterestHint from './CarInterestHint'
+import useCarInterestCounts from '../hooks/useCarInterestCounts'
 
 export default function CarsCatalogueScreen({
   cars = [],
@@ -30,6 +32,7 @@ export default function CarsCatalogueScreen({
   setFilters,
   onOpenCarAlert,
 }) {
+  const carInterest = useCarInterestCounts()
   const [query, setQuery] = useState('')
   const [selectedMakes, setSelectedMakes] = useState([])
   const [sortBy, setSortBy] = useState('featured')
@@ -497,6 +500,7 @@ export default function CarsCatalogueScreen({
                     )}
                     <p className="shrink-0">{emiBuyerLabel(car)}</p>
                   </div>
+                  <CarInterestHint carId={car.id} interest={carInterest} compact={mobileCols === 2} />
                 </div>
 
                 {/* 2-col mobile primary button */}
